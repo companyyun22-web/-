@@ -1,0 +1,14 @@
+# Gradle
+.gradle/
+build/
+local.properties
+
+# Android Studio
+.idea/
+*.iml
+.DS_Store
+captures/
+
+# 키스토어는 절대 올리지 않는다
+*.jks
+*.keystore

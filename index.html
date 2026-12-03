@@ -945,14 +945,61 @@
     toast("다운로드 폴더에 저장했습니다");
   }
 
+  /* ---- 저장: 안드로이드 앱에서는 갤러리로 바로, 웹에서는 다운로드 폴더로 ---- */
+  var saving = false;
+
+  function hasNativeSave(){
+    return !!(window.AndroidNative && typeof window.AndroidNative.saveImage === "function");
+  }
+
+  function setSaveBusy(on){
+    saving = on;
+    var b = document.getElementById("btnSave");
+    if (b) b.disabled = !!on;
+  }
+
+  function blobToBase64(blob){
+    return new Promise(function(res, rej){
+      var r = new FileReader();
+      r.onload = function(){ res(String(r.result).replace(/^data:[^,]*,/, "")); };
+      r.onerror = function(){ rej(r.error || new Error("read error")); };
+      r.readAsDataURL(blob);
+    });
+  }
+
+  /* 앱(네이티브)이 저장 결과를 알려 줄 때 부른다 */
+  window.onNativeSave = function(ok, msg){
+    setSaveBusy(false);
+    if (ok){ toast("갤러리에 저장했습니다"); }
+    else { toast(msg ? ("저장하지 못했습니다: " + msg) : "갤러리에 저장하지 못했습니다"); }
+  };
+
+  function saveNative(blob, name){
+    if (saving) return;
+    setSaveBusy(true);
+    toast("갤러리에 저장하는 중…");
+    blobToBase64(blob).then(function(b64){
+      try {
+        window.AndroidNative.saveImage(b64, name);
+      } catch(e){
+        setSaveBusy(false);
+        downloadBlob(blob, name);
+      }
+    }).catch(function(){
+      setSaveBusy(false);
+      downloadBlob(blob, name);
+    });
+  }
+
   function saveNow(blob){
     var name = buildName();
     outName = name;
-    downloadBlob(blob, name);
+    if (hasNativeSave()) saveNative(blob, name);
+    else downloadBlob(blob, name);
   }
 
   if (navigator.serviceWorker && navigator.serviceWorker.getRegistration){
-    navigator.serviceWorker.getRegistration().then(function(r){ if (r) r.update(); });
+    navigator.serviceWorker.getRegistration().then(function(r){ if (r) r.update(); }).catch(function(){});
   }
 
   document.getElementById("btnSave").addEventListener("click", function(){
@@ -967,7 +1014,7 @@
   window.addEventListener("resize", function(){ render(); });
 })();
 </script>
-<p style="text-align:center;opacity:.5;font-size:12px;margin:18px 0 26px">버전 v8</p>
+<p style="text-align:center;opacity:.5;font-size:12px;margin:18px 0 26px">버전 v9</p>
 
 <script>
   if ("serviceWorker" in navigator && location.protocol === "https:") {
