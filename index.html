@@ -99,12 +99,13 @@
     font-size:11.5px; font-weight:800; color:var(--muted); background:var(--field);
     padding:8px 2px; height:32px; white-space:nowrap;
   }
-  table.grid thead th:first-child{ width:92px; min-width:92px; }
+  table.grid thead th:first-child{ width:1%; min-width:76px; white-space:nowrap; }
   table.grid tbody th{
     font-size:12.5px; font-weight:700; color:var(--ink); text-align:left; padding:0 8px;
     height:44px; background:var(--card); white-space:nowrap;
     border-top:1px solid var(--line); border-right:1px solid var(--line);
-    position:sticky; left:0; z-index:2; max-width:110px; overflow:hidden; text-overflow:ellipsis;
+    position:sticky; left:0; z-index:2; max-width:150px; overflow:hidden; text-overflow:ellipsis;
+    cursor:pointer;
   }
   table.grid td{
     border-top:1px solid var(--line); height:44px; text-align:center; vertical-align:middle;
@@ -144,6 +145,61 @@
     .shot{ position:sticky; top:78px; }
     .drop{ min-height:400px; }
   }
+
+
+  /* 현재 선택 (공종·위치) */
+  .selbar{
+    display:flex; align-items:center; gap:8px; margin-top:10px; flex-wrap:wrap;
+  }
+  .selbar .lbl{ font-size:12px; font-weight:800; color:var(--muted); }
+  .selchip{
+    flex:1 1 auto; min-width:0; font:inherit; font-size:14px; font-weight:700;
+    color:var(--ink); background:var(--field); border:1px dashed var(--line);
+    border-radius:10px; padding:11px 10px; cursor:pointer;
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+  .selchip.set{ border-style:solid; border-color:var(--accent); color:var(--accent); }
+  .cell.cur{ box-shadow:0 0 0 2.5px var(--accent) inset; }
+  /* 이름 고르기 시트 */
+  .pick-back{
+    position:fixed; inset:0; z-index:60; background:rgba(0,0,0,.45);
+    display:flex; align-items:flex-end; justify-content:center; padding:0;
+  }
+  @media (min-width:640px){ .pick-back{ align-items:center; padding:24px; } }
+  .pick-card{
+    width:100%; max-width:460px; background:var(--card); border:1px solid var(--line);
+    border-radius:18px 18px 0 0; padding:14px 14px calc(14px + env(safe-area-inset-bottom));
+    display:flex; flex-direction:column; max-height:78vh;
+  }
+  @media (min-width:640px){ .pick-card{ border-radius:18px; } }
+  .pick-head{ display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
+  .pick-head strong{ font-size:14.5px; font-weight:800; }
+  .pick-head button{
+    border:0; background:transparent; color:var(--muted); font:inherit; font-size:13.5px;
+    font-weight:700; cursor:pointer; padding:4px 6px;
+  }
+  .pick-card input{
+    width:100%; font:inherit; font-size:15px; color:var(--ink); background:var(--field);
+    border:1px solid var(--line); border-radius:10px; padding:11px 12px;
+  }
+  .pick-list{
+    margin:10px 0 0; overflow-y:auto; -webkit-overflow-scrolling:touch;
+    display:flex; flex-direction:column; gap:6px; padding-right:2px; min-height:44px;
+  }
+  .pick-item{
+    text-align:left; width:100%; font:inherit; font-size:14.5px; font-weight:600; color:var(--ink);
+    background:var(--field); border:1px solid var(--line); border-radius:10px;
+    padding:12px 12px; cursor:pointer;
+  }
+  .pick-item.on{ border-color:var(--accent); color:var(--accent); }
+  .pick-item.new{ background:transparent; border-style:dashed; border-color:var(--accent); color:var(--accent); }
+  .pick-empty{ margin:6px 2px; font-size:13px; color:var(--muted); }
+  .pick-foot{ margin-top:12px; display:flex; gap:8px; }
+  .pick-foot button{
+    flex:1; font:inherit; font-size:14.5px; font-weight:700; padding:12px; border-radius:10px;
+    cursor:pointer; border:1px solid var(--line); background:var(--field); color:var(--ink);
+  }
+  .pick-foot button.danger{ color:var(--accent); border-color:var(--accent); background:transparent; }
 </style>
 </head>
 <body>
@@ -160,6 +216,11 @@
       <span>카메라로 찍거나 앨범에서 골라 주세요</span>
     </div>
     <canvas id="cv" class="hidden"></canvas>
+    <div class="selbar">
+      <span class="lbl">이번 사진</span>
+      <button type="button" class="selchip" id="selCat">공종 고르기</button>
+      <button type="button" class="selchip" id="selLoc">위치 고르기</button>
+    </div>
     <div class="btns">
       <button class="primary grow" id="btnShot">사진 찍기</button>
       <button class="grow" id="btnPick">앨범에서</button>
@@ -182,7 +243,7 @@
         <button type="button" id="btnAddLoc">+ 위치</button>
         <button type="button" id="btnResetGrid">전체 지우기</button>
       </div>
-      <p class="note">행이 공종, 열이 위치입니다. 칸을 누르면 작업 내용이 그 공종으로 바뀌면서 체크됩니다. 빈칸이 곧 빠진 사진입니다.</p>
+      <p class="note">행이 공종, 열이 위치입니다. 위에서 공종과 위치를 고르고 사진을 찍으면 그 칸이 자동으로 체크됩니다. 칸을 직접 눌러 체크를 켜고 끌 수도 있고, 제목을 누르면 이름을 고칠 수 있습니다. 빈칸이 곧 빠진 사진입니다.</p>
     </fieldset>
 
     <fieldset>
@@ -241,6 +302,22 @@
   </section>
 </main>
 
+<div class="pick-back hidden" id="pickBack">
+  <div class="pick-card">
+    <div class="pick-head">
+      <strong id="pickTitle">고르기</strong>
+      <button type="button" id="pickClose">닫기</button>
+    </div>
+    <input type="text" id="pickInput" autocomplete="off" enterkeyhint="done">
+    <div class="pick-list" id="pickList"></div>
+    <div class="pick-foot">
+      <button type="button" id="pickCancel">취소</button>
+      <button type="button" class="danger" id="pickDelete">이 칸 지우기</button>
+    </div>
+  </div>
+</div>
+
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -271,6 +348,64 @@
   function saveState(k, v){
     st[k] = v;
     try { localStorage.setItem("plate."+k, v); } catch(e){}
+  }
+
+  /* ---- 이번 사진의 공종·위치 선택 ---- */
+  var SEL_KEY = "plate.sel";
+  var sel = { cat: "", loc: "" };
+  try {
+    var s0 = JSON.parse(localStorage.getItem(SEL_KEY) || "null");
+    if (s0 && typeof s0 === "object"){ sel.cat = s0.cat || ""; sel.loc = s0.loc || ""; }
+  } catch(e){}
+  function saveSel(){
+    try { localStorage.setItem(SEL_KEY, JSON.stringify(sel)); } catch(e){}
+  }
+  var selCatBtn = document.getElementById("selCat");
+  var selLocBtn = document.getElementById("selLoc");
+  function renderSel(){
+    selCatBtn.textContent = sel.cat || "공종 고르기";
+    selLocBtn.textContent = sel.loc || "위치 고르기";
+    selCatBtn.className = "selchip" + (sel.cat ? " set" : "");
+    selLocBtn.className = "selchip" + (sel.loc ? " set" : "");
+  }
+  selCatBtn.addEventListener("click", function(){
+    openPicker("cat", sel.cat, function(v){
+      if (v === null) return;
+      sel.cat = v || "";
+      saveSel();
+      renderSel();
+      renderGrid();
+    });
+  });
+  selLocBtn.addEventListener("click", function(){
+    openPicker("loc", sel.loc, function(v){
+      if (v === null) return;
+      sel.loc = v || "";
+      saveSel();
+      renderSel();
+      renderGrid();
+    });
+  });
+
+  /* 사진을 넣으면 고른 칸을 자동 체크 */
+  function autoCheck(){
+    if (!sel.cat || !sel.loc) return;
+    var g = getGrid();
+    var li = g.locs.indexOf(sel.loc);
+    var ci = -1;
+    for (var i=0;i<g.cats.length;i++){ if (g.cats[i].n === sel.cat){ ci = i; break; } }
+    if (ci < 0 || li < 0){
+      toast("고른 공종·위치가 표에 없습니다. 다시 골라 주세요");
+      return;
+    }
+    if (!g.cats[ci].cells[li]){
+      g.cats[ci].cells[li] = 1;
+      setGrid(g);
+      renderGrid();
+      toast(sel.cat + " · " + sel.loc + " 체크했습니다");
+    } else {
+      toast(sel.cat + " · " + sel.loc + " 한 번 더 찍었습니다");
+    }
   }
 
   var cv = document.getElementById("cv"), ctx = cv.getContext("2d");
@@ -418,7 +553,8 @@
     g.cats.forEach(function(c, ci){
       h += '<tr><th data-cat="'+ci+'">'+esc(c.n)+'</th>';
       g.locs.forEach(function(l, li){
-        h += '<td><button type="button" class="cell'+(c.cells[li] ? " on" : "")+'" data-c="'+ci+'" data-l="'+li+'"></button></td>';
+        var cur = (c.n === sel.cat && l === sel.loc) ? " cur" : "";
+        h += '<td><button type="button" class="cell'+(c.cells[li] ? " on" : "")+cur+'" data-c="'+ci+'" data-l="'+li+'"></button></td>';
       });
       h += '</tr>';
     });
@@ -426,27 +562,105 @@
     gridBox.innerHTML = h;
   }
 
-  function editCellName(th, val, onDone){
-    var inp = document.createElement("input");
-    inp.type = "text";
-    inp.className = "nmedit";
-    inp.value = val;
-    th.textContent = "";
-    th.appendChild(inp);
-    inp.focus();
-    inp.select();
-    var finished = false;
-    function finish(save){
-      if (finished) return;
-      finished = true;
-      onDone(save ? inp.value.trim() : null);
-    }
-    inp.addEventListener("blur", function(){ finish(true); });
-    inp.addEventListener("keydown", function(e){
-      if (e.key === "Enter"){ inp.blur(); }
-      else if (e.key === "Escape"){ finish(false); }
-    });
+  /* ---- 이름 고르기: 검색 + 스크롤 선택 ---- */
+  var pickBack = document.getElementById("pickBack");
+  var pickTitle = document.getElementById("pickTitle");
+  var pickInput = document.getElementById("pickInput");
+  var pickList = document.getElementById("pickList");
+  var pickKind = "cat";
+  var pickOnDone = null;
+  var pickItems = [];
+
+  function poolKey(kind){ return "plate.pool." + kind; }
+  function getPool(kind){
+    var arr = [];
+    try { arr = JSON.parse(localStorage.getItem(poolKey(kind)) || "[]"); } catch(e){ arr = []; }
+    if (!Array.isArray(arr)) arr = [];
+    return arr.filter(function(v){ return typeof v === "string" && v; });
   }
+  function addPool(kind, v){
+    if (!v) return;
+    var arr = getPool(kind).filter(function(x){ return x !== v; });
+    arr.unshift(v);
+    try { localStorage.setItem(poolKey(kind), JSON.stringify(arr.slice(0, 80))); } catch(e){}
+  }
+
+  function closePick(){
+    pickBack.classList.add("hidden");
+    pickOnDone = null;
+  }
+
+  function pickListItems(){
+    var list = getPool(pickKind).slice();
+    var g = getGrid();
+    var now = pickKind === "cat"
+      ? g.cats.map(function(c){ return c.n; })
+      : g.locs.slice();
+    now.forEach(function(n){ if (list.indexOf(n) < 0) list.push(n); });
+    return list;
+  }
+
+  function renderPick(){
+    var q = pickInput.value.trim();
+    var lower = q.toLowerCase();
+    var h = "";
+    var exact = pickItems.some(function(n){ return n === q; });
+    if (q && !exact){
+      h += '<button type="button" class="pick-item new" data-new="1">“' + esc(q) + '” 새로 만들기</button>';
+    }
+    var shown = pickItems.filter(function(n){ return !lower || n.toLowerCase().indexOf(lower) >= 0; });
+    shown.forEach(function(n){
+      h += '<button type="button" class="pick-item' + (n === q ? " on" : "") + '" data-name="' + esc(n) + '">' + esc(n) + '</button>';
+    });
+    if (!shown.length && !q){
+      h += '<p class="pick-empty">저장된 이름이 없습니다. 위에 새로 입력해 보세요.</p>';
+    }
+    pickList.innerHTML = h;
+    pickList.scrollTop = 0;
+  }
+
+  function openPicker(kind, current, onDone){
+    pickKind = kind;
+    pickOnDone = onDone;
+    pickItems = pickListItems();
+    pickTitle.textContent = kind === "cat" ? "공종 고르기" : "위치 고르기";
+    pickInput.placeholder = kind === "cat" ? "공종 검색 또는 새로 입력" : "위치 검색 또는 새로 입력 (예: 101호)";
+    pickInput.value = current || "";
+    renderPick();
+    pickBack.classList.remove("hidden");
+    setTimeout(function(){
+      pickInput.focus();
+      pickInput.select();
+      var on = pickList.querySelector(".pick-item.on") || pickList.querySelector(".pick-item");
+      if (on) pickList.scrollTop = Math.max(0, on.offsetTop - 8);
+    }, 40);
+  }
+
+  function finishPick(v){
+    var cb = pickOnDone;
+    closePick();
+    if (cb) cb(v);
+  }
+
+  pickInput.addEventListener("input", renderPick);
+  pickInput.addEventListener("keydown", function(e){
+    if (e.key === "Enter"){
+      e.preventDefault();
+      var q = pickInput.value.trim();
+      if (q) finishPick(q);
+    } else if (e.key === "Escape"){
+      finishPick(null);
+    }
+  });
+  pickList.addEventListener("click", function(e){
+    var b = e.target.closest(".pick-item");
+    if (!b) return;
+    finishPick(b.dataset.name !== undefined ? b.dataset.name : pickInput.value.trim());
+  });
+  document.getElementById("pickClose").addEventListener("click", function(){ finishPick(null); });
+  document.getElementById("pickCancel").addEventListener("click", function(){ finishPick(null); });
+  document.getElementById("pickDelete").addEventListener("click", function(){ finishPick(""); });
+  pickBack.addEventListener("click", function(e){ if (e.target === pickBack) finishPick(null); });
 
   gridBox.addEventListener("click", function(e){
     var cell = e.target.closest(".cell");
@@ -455,6 +669,10 @@
       var ci = +cell.dataset.c, li = +cell.dataset.l;
       if (!g.cats[ci]) return;
       g.cats[ci].cells[li] = g.cats[ci].cells[li] ? 0 : 1;
+      sel.cat = g.cats[ci].n;
+      sel.loc = g.locs[li];
+      saveSel();
+      renderSel();
       setGrid(g);
       if (g.cats[ci].cells[li]){
         inputs.work.value = g.cats[ci].n;
@@ -471,23 +689,24 @@
     if (th.hasAttribute("data-cat")){
       var i = +th.getAttribute("data-cat");
       var gg = getGrid();
-      editCellName(th, gg.cats[i].n, function(v){
+      openPicker("cat", gg.cats[i].n, function(v){
+        if (v === null) return;
         var now = getGrid();
         if (!now.cats[i]) { renderGrid(); return; }
-        if (v === null){ renderGrid(); return; }
         if (!v){ now.cats.splice(i, 1); }
-        else { now.cats[i].n = v; }
+        else { now.cats[i].n = v; addPool("cat", v); }
         setGrid(now);
         renderGrid();
       });
     } else if (th.hasAttribute("data-loc")){
       var j = +th.getAttribute("data-loc");
       var gl = getGrid();
-      editCellName(th, gl.locs[j], function(v){
+      openPicker("loc", gl.locs[j], function(v){
+        if (v === null) return;
         var now = getGrid();
-        if (!now.locs[j] || v === null){ renderGrid(); return; }
+        if (!now.locs[j]) { renderGrid(); return; }
         if (!v){ now.locs.splice(j, 1); now.cats.forEach(function(c){ c.cells.splice(j, 1); }); }
-        else { now.locs[j] = v; }
+        else { now.locs[j] = v; addPool("loc", v); }
         setGrid(now);
         renderGrid();
       });
@@ -495,17 +714,28 @@
   });
 
   document.getElementById("btnAddCat").addEventListener("click", function(){
-    var g = getGrid();
-    g.cats.push({ n: "새 공종", cells: g.locs.map(function(){ return 0; }) });
-    setGrid(g);
-    renderGrid();
+    openPicker("cat", "", function(v){
+      if (v === null || !v) return;
+      var g = getGrid();
+      g.cats.push({ n: v, cells: g.locs.map(function(){ return 0; }) });
+      setGrid(g);
+      addPool("cat", v);
+      renderGrid();
+      gridBox.scrollTop = gridBox.scrollHeight;
+    });
   });
   document.getElementById("btnAddLoc").addEventListener("click", function(){
-    var g = getGrid();
-    g.locs.push(String(g.locs.length + 1));
-    g.cats.forEach(function(c){ c.cells.push(0); });
-    setGrid(g);
-    renderGrid();
+    openPicker("loc", "", function(v){
+      if (v === null || !v) return;
+      var g = getGrid();
+      g.locs.push(v);
+      g.cats.forEach(function(c){ c.cells.push(0); });
+      setGrid(g);
+      addPool("loc", v);
+      renderGrid();
+      var wrap = document.querySelector(".gridwrap");
+      if (wrap) wrap.scrollLeft = wrap.scrollWidth;
+    });
   });
   document.getElementById("btnResetGrid").addEventListener("click", function(){
     var g = getGrid();
@@ -516,6 +746,7 @@
   });
 
   renderGrid();
+  renderSel();
 
   /* ---- 사진 ---- */
   async function loadBitmap(file){
@@ -544,7 +775,7 @@
       drop.classList.add("hidden");
       saveRow.classList.remove("hidden");
       render();
-      toast("사진을 넣었습니다");
+      autoCheck();
     } catch(e){
       toast("사진을 읽지 못했습니다");
     }
