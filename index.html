@@ -948,25 +948,7 @@
   function saveNow(blob){
     var name = buildName();
     outName = name;
-
-    function fallback(){
-      try { downloadBlob(blob, name); }
-      catch(e){ toast("저장에 실패했습니다"); }
-    }
-
-    var file = null;
-    try { file = new File([blob], name, { type: "image/jpeg" }); } catch(e){}
-
-    if (file && navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share){
-      navigator.share({ files: [file], title: name }).then(function(){
-        toast("저장했습니다");
-      }).catch(function(err){
-        if (err && err.name === "AbortError") return;
-        fallback();
-      });
-      return;
-    }
-    fallback();
+    downloadBlob(blob, name);
   }
 
   document.getElementById("btnSave").addEventListener("click", function(){
