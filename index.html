@@ -951,6 +951,10 @@
     downloadBlob(blob, name);
   }
 
+  if (navigator.serviceWorker && navigator.serviceWorker.getRegistration){
+    navigator.serviceWorker.getRegistration().then(function(r){ if (r) r.update(); });
+  }
+
   document.getElementById("btnSave").addEventListener("click", function(){
     if (!bitmap) return;
     if (outBlob){ saveNow(outBlob); return; }
@@ -963,6 +967,7 @@
   window.addEventListener("resize", function(){ render(); });
 })();
 </script>
+<p style="text-align:center;opacity:.5;font-size:12px;margin:18px 0 26px">버전 v8</p>
 
 <script>
   if ("serviceWorker" in navigator && location.protocol === "https:") {
