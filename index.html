@@ -373,8 +373,14 @@
       if (v === null) return;
       sel.cat = v || "";
       saveSel();
+      if (sel.cat && inputs && inputs.work){
+        inputs.work.value = sel.cat;
+        saveState("work", sel.cat);
+        renderPresets();
+      }
       renderSel();
       renderGrid();
+      render();
     });
   });
   selLocBtn.addEventListener("click", function(){
@@ -384,6 +390,7 @@
       saveSel();
       renderSel();
       renderGrid();
+      render();
     });
   });
 
@@ -810,7 +817,9 @@
     var lines = [];
     if (st.site) lines.push({ t: st.site, sz: 46*mul, wt: 800 });
     if (st.project) lines.push({ t: st.project, sz: 38*mul, wt: 700 });
-    if (st.work) lines.push({ t: st.work, sz: 32*mul, wt: 500 });
+    var workLine = st.work || "";
+    if (sel.loc) workLine = workLine ? workLine + " · " + sel.loc : sel.loc;
+    if (workLine) lines.push({ t: workLine, sz: 32*mul, wt: 500 });
     if (st.date) lines.push({ t: fmtDate(st.date), sz: 27*mul, wt: 500 });
     if (!lines.length) return;
 
