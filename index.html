@@ -776,6 +776,7 @@
       saveRow.classList.remove("hidden");
       render();
       autoCheck();
+      makeBlob();
     } catch(e){
       toast("사진을 읽지 못했습니다");
     }
@@ -916,27 +917,56 @@
     document.getElementById("fileCam").click();
   });
 
-  document.getElementById("btnSave").addEventListener("click", async function(){
-    if (!bitmap) return;
-    var blob = await makeBlob();
-    if (!blob){ toast("저장에 실패했습니다"); return; }
-
+  function buildName(){
     var d = st.date ? st.date.replace(/-/g, "") : todayStr().replace(/-/g, "");
     var label = (st.site || "현장").replace(/[\\/:*?"<>|\s]+/g, "_");
     var workTag = (st.work || "").replace(/[\\/:*?"<>|\s]+/g, "_");
-    outName = d + "_" + label + (workTag ? "_" + workTag : "") + ".jpg";
+    return d + "_" + label + (workTag ? "_" + workTag : "") + ".jpg";
+  }
 
-    if (!outName) outName = d + "_" + label + ".jpg";
-
+  function downloadBlob(blob, name){
     var url = URL.createObjectURL(blob);
     var a = document.createElement("a");
     a.href = url;
-    a.download = outName;
+    a.download = name;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     setTimeout(function(){ URL.revokeObjectURL(url); }, 60000);
-    toast("갤러리에 저장했습니다");
+    toast("다운로드 폴더에 저장했습니다");
+  }
+
+  function saveNow(blob){
+    var name = buildName();
+    outName = name;
+
+    function fallback(){
+      try { downloadBlob(blob, name); }
+      catch(e){ toast("저장에 실패했습니다"); }
+    }
+
+    var file = null;
+    try { file = new File([blob], name, { type: "image/jpeg" }); } catch(e){}
+
+    if (file && navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share){
+      navigator.share({ files: [file], title: name }).then(function(){
+        toast("저장했습니다");
+      }).catch(function(err){
+        if (err && err.name === "AbortError") return;
+        fallback();
+      });
+      return;
+    }
+    fallback();
+  }
+
+  document.getElementById("btnSave").addEventListener("click", function(){
+    if (!bitmap) return;
+    if (outBlob){ saveNow(outBlob); return; }
+    makeBlob().then(function(b){
+      if (!b){ toast("저장에 실패했습니다"); return; }
+      saveNow(b);
+    });
   });
 
   window.addEventListener("resize", function(){ render(); });
