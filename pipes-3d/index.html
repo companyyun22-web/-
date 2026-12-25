@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>4동 지하 배관 3D</title>
+<style>
+  :root {
+    --bg: #0c1220;
+    --panel: rgba(13, 21, 36, 0.80);
+    --panel-strong: rgba(15, 23, 42, 0.94);
+    --line: rgba(148, 163, 184, 0.28);
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --safe-b: env(safe-area-inset-bottom, 0px);
+    --safe-t: env(safe-area-inset-top, 0px);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden; background: var(--bg); color: var(--text);
+    font-family: Pretendard, system-ui, -apple-system, sans-serif;
+    touch-action: none; user-select: none; -webkit-user-select: none;
+  }
+  #gl {
+    display: block; width: 100%; height: 100%;
+    cursor: grab;
+  }
+  #gl:active { cursor: grabbing; }
+
+  /* 3D projected labels */
+  #labels {
+    position: fixed; inset: 0; pointer-events: none; overflow: hidden;
+  }
+  .lbl {
+    position: absolute; transform: translate(-50%, -100%);
+    padding: 3px 7px; border-radius: 7px;
+    background: rgba(15, 23, 42, 0.78);
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    color: #f8fafc; font-size: 11px; line-height: 1.25; font-weight: 600;
+    white-space: nowrap; text-align: center;
+    pointer-events: auto; cursor: pointer;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.35);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+  }
+  .lbl.hi {
+    background: rgba(185, 28, 28, 0.88);
+    border-color: rgba(254, 202, 202, 0.6);
+  }
+  .lbl.sub {
+    background: rgba(30, 41, 59, 0.72);
+    font-size: 10px; font-weight: 500;
+  }
+  .lbl:active { transform: translate(-50%, -100%) scale(0.94); }
+
+  /* Top HUD */
+  .hud-top {
+    position: fixed; top: 0; left: 0; right: 0;
+    padding: calc(10px + var(--safe-t)) 12px 8px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    pointer-events: none;
+  }
+  .title-pill {
+    pointer-events: auto;
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 12px; padding: 7px 11px;
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    min-width: 0;
+  }
+  .title-pill h1 {
+    margin: 0; font-size: 14px; font-weight: 700; line-height: 1.2;
+    white-space: nowrap;
+  }
+  .title-pill .pos {
+    margin-top: 2px; font-size: 11px; color: var(--muted);
+    white-space: nowrap;
+  }
+  .top-btns {
+    display: flex; gap: 6px; pointer-events: auto; flex-shrink: 0;
+  }
+  .btn {
+    min-height: 40px; min-width: 44px; padding: 0 11px;
+    border-radius: 11px; border: 1px solid var(--line);
+    background: var(--panel); color: var(--text);
+    font-size: 12px; font-weight: 600;
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    cursor: pointer;
+  }
+  .btn.on {
+    background: rgba(56, 189, 248, 0.24);
+    border-color: var(--accent); color: #e0f2fe;
+  }
+  .btn:active { transform: scale(0.95); }
+
+  /* Legend drawer */
+  #legend {
+    position: fixed; top: calc(64px + var(--safe-t)); right: 12px;
+    width: min(280px, calc(100vw - 24px));
+    background: var(--panel-strong); border: 1px solid var(--line);
+    border-radius: 14px; padding: 12px 14px;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.5);
+    display: none; z-index: 20;
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  }
+  #legend.open { display: block; }
+  #legend h2 { margin: 0 0 8px; font-size: 13px; color: #e2e8f0; }
+  .lg-row {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 12px; color: #cbd5e1; padding: 4px 0;
+  }
+  .sw {
+    width: 14px; height: 14px; border-radius: 4px; flex-shrink: 0;
+    border: 1px solid rgba(255,255,255,0.25);
+  }
+  .lg-note {
+    margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line);
+    font-size: 11px; line-height: 1.45; color: var(--muted);
+  }
+
+  /* Info popup when tapping a label */
+  #info {
+    position: fixed; left: 50%; top: calc(68px + var(--safe-t));
+    transform: translateX(-50%);
+    width: min(330px, calc(100vw - 24px));
+    background: var(--panel-strong); border: 1px solid rgba(56, 189, 248, 0.5);
+    border-radius: 14px; padding: 11px 14px;
+    display: none; z-index: 25;
+    box-shadow: 0 10px 28px rgba(0,0,0,0.55);
+  }
+  #info.open { display: block; }
+  #info-head {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  }
+  #info-title { font-size: 14px; font-weight: 700; color: #f8fafc; }
+  #info-close {
+    width: 32px; height: 32px; border-radius: 8px;
+    border: 1px solid var(--line); background: transparent; color: var(--text);
+    font-size: 15px; cursor: pointer;
+  }
+  #info-body {
+    margin-top: 6px; font-size: 12.5px; line-height: 1.5; color: #cbd5e1;
+  }
+
+  /* Bottom controls */
+  .hud-bot {
+    position: fixed; left: 0; right: 0; bottom: 0;
+    padding: 0 12px calc(12px + var(--safe-b));
+    display: flex; flex-direction: column; gap: 10px;
+    pointer-events: none;
+  }
+  .bot-row {
+    display: flex; align-items: flex-end; justify-content: space-between; gap: 12px;
+  }
+  /* Virtual Joystick */
+  #joy {
+    position: relative; width: 104px; height: 104px; border-radius: 50%;
+    background: rgba(15, 23, 42, 0.52);
+    border: 1.5px solid rgba(148, 163, 184, 0.45);
+    pointer-events: auto; flex-shrink: 0;
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  }
+  #joy-hint {
+    position: absolute; inset: 0; display: flex; align-items: flex-end;
+    justify-content: center; padding-bottom: 10px;
+    font-size: 10px; color: rgba(226, 232, 240, 0.65); pointer-events: none;
+  }
+  #knob {
+    position: absolute; left: 50%; top: 50%;
+    width: 44px; height: 44px; margin: -22px 0 0 -22px;
+    border-radius: 50%;
+    background: rgba(56, 189, 248, 0.85);
+    border: 2px solid #e0f2fe;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.45);
+    pointer-events: none;
+  }
+
+  .height-col {
+    display: flex; flex-direction: column; gap: 6px; pointer-events: auto;
+  }
+  .h-btn {
+    min-height: 36px; min-width: 68px; padding: 0 10px;
+    border-radius: 10px; border: 1px solid var(--line);
+    background: var(--panel); color: var(--text);
+    font-size: 11.5px; font-weight: 600; cursor: pointer;
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  }
+  .h-btn.on { background: rgba(56, 189, 248, 0.25); border-color: var(--accent); }
+
+  /* Preset quick-jump strip */
+  .presets {
+    display: flex; gap: 6px; overflow-x: auto; pointer-events: auto;
+    padding-bottom: 2px; min-width: 0;
+    scrollbar-width: none;
+  }
+  .presets::-webkit-scrollbar { display: none; }
+  .p-btn {
+    flex-shrink: 0; min-height: 40px; padding: 0 12px;
+    border-radius: 11px; border: 1px solid var(--line);
+    background: var(--panel); color: var(--text);
+    font-size: 12px; font-weight: 600; cursor: pointer;
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  }
+  .p-btn:active { transform: scale(0.95); }
+
+  .hint-bar {
+    position: fixed; left: 50%; bottom: calc(134px + var(--safe-b));
+    transform: translateX(-50%);
+    padding: 5px 11px; border-radius: 999px;
+    background: rgba(15, 23, 42, 0.72); border: 1px solid var(--line);
+    font-size: 11px; color: #cbd5e1; white-space: nowrap;
+    pointer-events: none; transition: opacity 0.6s ease;
+  }
+  .hint-bar.hide { opacity: 0; }
+
+  #fallback {
+    display: none; position: fixed; inset: 0; padding: 32px;
+    align-items: center; justify-content: center; text-align: center;
+    background: #0c1220; color: #f1f5f9; font-size: 15px; line-height: 1.6;
+  }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="labels"></div>
+<div id="fallback">이 기기에서는 WebGL 3D 화면을 열 수 없어요.<br>채팅에 올려드린 미리보기 이미지와 .dae 파일을 확인해 주세요.</div>
+
+<div class="hud-top">
+  <div class="title-pill">
+    <h1>4동 지하 횡주관 3D</h1>
+    <div class="pos" id="pos-text">위치: 4동 인입부 · 38m</div>
+  </div>
+  <div class="top-btns">
+    <button class="btn on" id="btn-lbl">라벨</button>
+    <button class="btn" id="btn-lg">범례</button>
+  </div>
+</div>
+
+<div id="legend">
+  <h2>배관 색상 · 구성</h2>
+  <div class="lg-row"><span class="sw" style="background:#1a73d9"></span>1번관 (상단) · 80 → 65 → 50</div>
+  <div class="lg-row"><span class="sw" style="background:#0da6a6"></span>2번관 (중상) · 100 → 125 → 80 → 65 → 50 → 40</div>
+  <div class="lg-row"><span class="sw" style="background:#e04738"></span>3번관 (중하) · 100 → 80 → 65 → 50</div>
+  <div class="lg-row"><span class="sw" style="background:#f2941f"></span>4번관 (하단) · 50 공통 (급탕환수 추정)</div>
+  <div class="lg-row"><span class="sw" style="background:#ebc726"></span>게이트밸브 / 20Ø 배수변</div>
+  <div class="lg-row"><span class="sw" style="background:#596170"></span>신축접수 (벨로우즈형 복식)</div>
+  <div class="lg-row"><span class="sw" style="background:#f2f4f8"></span>압력계×2 / 온도계×2</div>
+  <div class="lg-note">
+    도면이 <b>축척: 임의</b>라서 수평 간격(총 약 40m)은 걷기 편하도록 대표 간격으로 잡았습니다. 화면 드래그로 둘러보고, 왼쪽 조이스틱(PC는 WASD)으로 걸어 다닐 수 있어요.
+  </div>
+</div>
+
+<div id="info">
+  <div id="info-head">
+    <div id="info-title">지점 정보</div>
+    <button id="info-close" aria-label="닫기">×</button>
+  </div>
+  <div id="info-body"></div>
+</div>
+
+<div class="hint-bar" id="hint">화면 드래그: 둘러보기 · 왼쪽 원: 이동 · 라벨 탭: 정보</div>
+
+<div class="hud-bot">
+  <div class="bot-row">
+    <div id="joy">
+      <div id="knob"></div>
+      <div id="joy-hint">이동</div>
+    </div>
+    <div class="height-col">
+      <button class="h-btn" data-h="0.85">낮게</button>
+      <button class="h-btn on" data-h="1.60">눈높이</button>
+      <button class="h-btn" data-h="5.80">위에서</button>
+    </div>
+  </div>
+  <div class="presets">
+    <button class="p-btn" data-p="entry">4동 인입부</button>
+    <button class="p-btn" data-p="bellowsR">신축접수(우)</button>
+    <button class="p-btn" data-p="mid65">65Ø · 15Ø수전</button>
+    <button class="p-btn" data-p="bellowsL">신축접수(좌)</button>
+    <button class="p-btn" data-p="leftEnd">좌측 끝 · 배수변×3</button>
+    <button class="p-btn" data-p="overview">전체 조감도</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('gl');
+  const gl = canvas.getContext('webgl', { antialias: true }) || canvas.getContext('experimental-webgl');
+  if (!gl) {
+    document.getElementById('fallback').style.display = 'flex';
+    return;
+  }
+
+  // ---- Shaders (Lambert + Blinn-Phong + hemisphere ambient + soft distance fog) ----
+  const vsSrc = `
+    attribute vec3 aPos;
+    attribute vec3 aNorm;
+    attribute vec3 aCol;
+    uniform mat4 uVP;
+    varying vec3 vNorm;
+    varying vec3 vCol;
+    varying vec3 vWPos;
+    void main() {
+      vWPos = aPos;
+      vNorm = aNorm;
+      vCol = aCol;
+      gl_Position = uVP * vec4(aPos, 1.0);
+    }
+  `;
+  const fsSrc = `
+    precision mediump float;
+    uniform vec3 uCamPos;
+    varying vec3 vNorm;
+    varying vec3 vCol;
+    varying vec3 vWPos;
+    void main() {
+      vec3 N = normalize(vNorm);
+      vec3 L1 = normalize(vec3(0.35, -0.55, 0.78));
+      vec3 L2 = normalize(vec3(-0.6, 0.4, 0.55));
+      float d1 = max(dot(N, L1), 0.0);
+      float d2 = max(dot(N, L2), 0.0);
+      float hemi = 0.5 + 0.5 * N.z;
+      vec3 ambient = mix(vec3(0.24, 0.27, 0.34), vec3(0.46, 0.50, 0.58), hemi);
+      vec3 V = normalize(uCamPos - vWPos);
+      vec3 H = normalize(L1 + V);
+      float spec = pow(max(dot(N, H), 0.0), 28.0) * 0.24;
+      vec3 col = vCol * (ambient + d1 * 0.62 + d2 * 0.24) + vec3(spec);
+      float dist = length(uCamPos - vWPos);
+      float fog = smoothstep(14.0, 56.0, dist);
+      col = mix(col, vec3(0.08, 0.12, 0.19), fog * 0.72);
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `;
+  function compile(type, src) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s));
+    return s;
+  }
+  const prog = gl.createProgram();
+  gl.attachShader(prog, compile(gl.VERTEX_SHADER, vsSrc));
+  gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, fsSrc));
+  gl.linkProgram(prog);
+  gl.useProgram(prog);
+
+  const aPos = gl.getAttribLocation(prog, 'aPos');
+  const aNorm = gl.getAttribLocation(prog, 'aNorm');
+  const aCol = gl.getAttribLocation(prog, 'aCol');
+  const uVP = gl.getUniformLocation(prog, 'uVP');
+  const uCamPos = gl.getUniformLocation(prog, 'uCamPos');
+
+  // ---- Geometry builder (non-indexed float arrays) ----
+  const posArr = [], normArr = [], colArr = [];
+  function pushTri(a, b, c, n, col) {
+    posArr.push(a[0],a[1],a[2], b[0],b[1],b[2], c[0],c[1],c[2]);
+    normArr.push(n[0],n[1],n[2], n[0],n[1],n[2], n[0],n[1],n[2]);
+    colArr.push(col[0],col[1],col[2], col[0],col[1],col[2], col[0],col[1],col[2]);
+  }
+  function pushQuad(a, b, c, d, col) {
+    const ux = b[0]-a[0], uy = b[1]-a[1], uz = b[2]-a[2];
+    const vx = d[0]-a[0], vy = d[1]-a[1], vz = d[2]-a[2];
+    let nx = uy*vz-uz*vy, ny = uz*vx-ux*vz, nz = ux*vy-uy*vx;
+    const nl = Math.hypot(nx, ny, nz) || 1;
+    const n = [nx/nl, ny/nl, nz/nl];
+    pushTri(a, b, c, n, col);
+    pushTri(a, c, d, n, col);
+  }
+  function addBox(cx, cy, cz, sx, sy, sz, col) {
+    const hx=sx/2, hy=sy/2, hz=sz/2;
+    const p = [
+      [cx-hx, cy-hy, cz-hz], [cx+hx, cy-hy, cz-hz], [cx+hx, cy+hy, cz-hz], [cx-hx, cy+hy, cz-hz],
+      [cx-hx, cy-hy, cz+hz], [cx+hx, cy-hy, cz+hz], [cx+hx, cy+hy, cz+hz], [cx-hx, cy+hy, cz+hz],
+    ];
+    pushQuad(p[4],p[5],p[6],p[7], col); // top
+    pushQuad(p[3],p[2],p[1],p[0], col); // bottom
+    pushQuad(p[0],p[1],p[5],p[4], col); // front -Y
+    pushQuad(p[2],p[3],p[7],p[6], col); // back +Y
+    pushQuad(p[1],p[2],p[6],p[5], col); // right +X
+    pushQuad(p[3],p[0],p[4],p[7], col); // left -X
+  }
+  function vnorm(v) {
+    const l = Math.hypot(v[0],v[1],v[2]) || 1;
+    return [v[0]/l, v[1]/l, v[2]/l];
+  }
+  function cross(a, b) {
+    return [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+  }
+  function addCyl(p0, p1, r, col, segs=12) {
+    const vx=p1[0]-p0[0], vy=p1[1]-p0[1], vz=p1[2]-p0[2];
+    const len = Math.hypot(vx,vy,vz);
+    if (len < 1e-5) return;
+    const u = [vx/len, vy/len, vz/len];
+    const ref = Math.abs(u[2]) < 0.9 ? [0,0,1] : [0,1,0];
+    const n1 = vnorm(cross(u, ref));
+    const n2 = cross(u, n1);
+    for (let i=0; i<segs; i++) {
+      const a0 = i * 2 * Math.PI / segs;
+      const a1 = (i+1) * 2 * Math.PI / segs;
+      const d0 = [Math.cos(a0)*n1[0]+Math.sin(a0)*n2[0], Math.cos(a0)*n1[1]+Math.sin(a0)*n2[1], Math.cos(a0)*n1[2]+Math.sin(a0)*n2[2]];
+      const d1 = [Math.cos(a1)*n1[0]+Math.sin(a1)*n2[0], Math.cos(a1)*n1[1]+Math.sin(a1)*n2[1], Math.cos(a1)*n1[2]+Math.sin(a1)*n2[2]];
+      const q0 = [p0[0]+d0[0]*r, p0[1]+d0[1]*r, p0[2]+d0[2]*r];
+      const q1 = [p0[0]+d1[0]*r, p0[1]+d1[1]*r, p0[2]+d1[2]*r];
+      const q2 = [p1[0]+d1[0]*r, p1[1]+d1[1]*r, p1[2]+d1[2]*r];
+      const q3 = [p1[0]+d0[0]*r, p1[1]+d0[1]*r, p1[2]+d0[2]*r];
+      pushTri(q0, q1, q2, d0, col);
+      pushTri(q0, q2, q3, d0, col);
+      // caps
+      pushTri(p0, q1, q0, [-u[0],-u[1],-u[2]], col);
+      pushTri(p1, q3, q2, u, col);
+    }
+  }
+
+  // ---- Palette ----
+  const C = {
+    top:     [0.10, 0.45, 0.85],
+    mid1:    [0.05, 0.65, 0.65],
+    mid2:    [0.88, 0.28, 0.22],
+    bot:     [0.95, 0.58, 0.12],
+    valve:   [0.92, 0.78, 0.15],
+    bellows: [0.35, 0.39, 0.46],
+    gauge:   [0.95, 0.96, 0.98],
+    support: [0.48, 0.52, 0.58],
+    floorA:  [0.24, 0.27, 0.32],
+    floorB:  [0.20, 0.23, 0.28],
+    wall:    [0.26, 0.29, 0.35],
+    beam:    [0.18, 0.21, 0.26],
+    light:   [0.92, 0.95, 1.00],
+  };
+
+  function radM(dn) {
+    const map = {15:0.022, 20:0.027, 25:0.034, 40:0.049, 50:0.061, 65:0.076, 80:0.089, 100:0.114, 125:0.140};
+    return (map[dn] || dn/1000) * 1.15; // slight emphasis for visual clarity
+  }
+  function addValve(pos, axis, dn) {
+    const r = radM(dn);
+    const d = vnorm(axis);
+    addCyl([pos[0]-d[0]*r*1.9, pos[1]-d[1]*r*1.9, pos[2]-d[2]*r*1.9],
+           [pos[0]+d[0]*r*1.9, pos[1]+d[1]*r*1.9, pos[2]+d[2]*r*1.9], r*1.55, C.valve, 10);
+    const top = [pos[0], pos[1], pos[2] + r*2.9];
+    addCyl(pos, top, Math.max(r*0.32, 0.018), C.valve, 8);
+    addCyl([top[0],top[1],top[2]-r*0.22], [top[0],top[1],top[2]+r*0.22], r*1.4, C.valve, 10);
+  }
+  function addBellows(x0, x1, y, z, dn) {
+    const r = radM(dn);
+    addCyl([x0,y,z], [x1,y,z], r*1.35, C.bellows, 12);
+    for (let k=0; k<7; k++) {
+      const x = x0 + (x1-x0)*(k+0.5)/7;
+      addCyl([x-0.028,y,z], [x+0.028,y,z], r*1.95, C.bellows, 12);
+    }
+  }
+  function addGauge(pos, isTemp) {
+    if (isTemp) {
+      addCyl(pos, [pos[0], pos[1], pos[2]-0.32], 0.032, C.gauge, 10);
+      addCyl([pos[0], pos[1], pos[2]-0.32], [pos[0], pos[1], pos[2]-0.40], 0.058, C.gauge, 10);
+    } else {
+      const top = [pos[0], pos[1], pos[2]+0.34];
+      addCyl(pos, top, 0.022, C.gauge, 8);
+      addCyl([top[0],top[1]-0.045,top[2]], [top[0],top[1]+0.045,top[2]], 0.12, C.gauge, 14);
+    }
+  }
+
+  // ---- Build basement corridor environment ----
+  // Tiled concrete floor (2m x 2m tiles for distance cue)
+  for (let x = -4; x < 44; x += 2) {
+    for (let y = -6; y < 4; y += 2) {
+      const isA = ((x/2 + y/2) & 1) === 0;
+      const col = isA ? C.floorA : C.floorB;
+      pushQuad([x,y,0], [x+2,y,0], [x+2,y+2,0], [x,y+2,0], col);
+    }
+  }
+  // Back concrete wall (behind pipes)
+  pushQuad([-4, 2.35, 0], [44, 2.35, 0], [44, 2.35, 3.6], [-4, 2.35, 3.6], C.wall);
+  // Concrete pillars & ceiling beams every 6m
+  for (let x = -2; x <= 42; x += 6) {
+    addBox(x, 2.2, 1.8, 0.36, 0.36, 3.6, C.beam);
+    addBox(x, -1.8, 3.45, 0.36, 8.2, 0.30, C.beam);
+    // Fluorescent light strip on ceiling
+    if (x < 40) addBox(x + 3, -1.4, 3.30, 1.4, 0.22, 0.06, C.light);
+  }
+  // Left end wall
+  pushQuad([-3.8, -6, 0], [-3.8, 2.35, 0], [-3.8, 2.35, 3.6], [-3.8, -6, 3.6], C.beam);
+
+  // ---- Build Building 4 basement piping ----
+  const YL = { top: 0.00, mid1: 0.45, mid2: 0.90, bot: 1.35 };
+  const Z_MAIN = 0.85, Z_LOW = 0.45, Z_TOP = 2.95;
+
+  const segs = {
+    top:  [[0,3,50],[3,6,50],[6,9,50],[9,12.6,65],[12.6,15.6,80],[15.6,23.4,80],[23.4,37.2,80]],
+    mid1: [[0,3,40],[3,6,50],[6,9,50],[9,12.6,65],[12.6,15.6,80],[15.6,23.4,125],[23.4,37.2,125]],
+    mid2: [[15.6,23.4,100],[23.4,37.2,100]],
+    bot:  [[0,3,50],[3,6,50],[6,9,50],[9,12.6,50],[12.6,15.6,50],[15.6,23.4,50],[23.4,37.2,50]],
+  };
+  Object.keys(segs).forEach(k => {
+    segs[k].forEach(([x0,x1,dn]) => addCyl([x0,YL[k],Z_MAIN], [x1,YL[k],Z_MAIN], radM(dn), C[k], 12));
+  });
+
+  // Right entry (4동 인입부)
+  const entry = { top:80, mid1:100, mid2:100, bot:50 };
+  Object.keys(entry).forEach(k => {
+    const dn = entry[k], y = YL[k], r = radM(dn);
+    addCyl([37.2,y,Z_MAIN], [38.1,y,Z_MAIN], r, C[k], 12);
+    addValve([37.2,y,Z_MAIN], [1,0,0], dn);
+    addCyl([38.1,y,Z_MAIN], [38.1,y,Z_LOW], r, C[k], 12);
+    addCyl([38.1,y,Z_LOW], [38.1,y,0.12], radM(20), C[k], 8);
+    addValve([38.1,y,0.24], [0,0,1], 20);
+    addCyl([38.1,y,Z_LOW], [41.5,y,Z_LOW], r, C[k], 12);
+  });
+  addGauge([36.65, YL.top, Z_MAIN], false);
+  addGauge([36.65, YL.mid1, Z_MAIN], false);
+  addGauge([36.65, YL.mid1, Z_MAIN], true);
+  addGauge([36.65, YL.mid2, Z_MAIN], true);
+
+  // Left end drain valves x3
+  [['top',50],['mid1',40],['bot',50]].forEach(([k]) => {
+    addCyl([0,YL[k],Z_MAIN], [-0.48,YL[k],Z_MAIN], radM(20), C[k], 8);
+    addValve([-0.26,YL[k],Z_MAIN], [1,0,0], 20);
+  });
+
+  // Bellows expansion joints (2 locations)
+  [['top',65],['mid1',65],['bot',50]].forEach(([k,dn]) => addBellows(11.0, 11.8, YL[k], Z_MAIN, dn));
+  [['top',80],['mid1',125],['mid2',100],['bot',50]].forEach(([k,dn]) => addBellows(27.6, 28.4, YL[k], Z_MAIN, dn));
+
+  // 13 Risers
+  const risers = [
+    [0.0,  [['top',50],['mid1',40],['bot',40]], 0],
+    [3.0,  [['top',40],['mid1',40]], 2],
+    [6.0,  [['top',40],['mid1',40]], 2],
+    [9.0,  [['top',40],['mid1',40]], 2],
+    [12.6, [['top',40],['mid1',40]], 2],
+    [15.6, [['top',40],['mid1',100]], 2],
+    [18.2, [['mid2',65]], 1],
+    [20.6, [['mid2',65]], 1],
+    [23.4, [['top',40],['mid1',100]], 2],
+    [26.6, [['top',40],['mid1',40]], 2],
+    [29.6, [['top',40],['mid1',40]], 2],
+    [32.6, [['top',40],['mid1',40]], 2],
+    [35.6, [['top',40],['mid1',40]], 2],
+  ];
+  risers.forEach(([rx, lines, dv]) => {
+    lines.forEach(([k, dn]) => {
+      const y = YL[k];
+      addCyl([rx,y,Z_MAIN], [rx,y,Z_TOP], radM(dn), C[k], 10);
+      addValve([rx,y,Z_MAIN+0.42], [0,0,1], dn);
+      if (dv > 0) {
+        addCyl([rx,y,Z_MAIN], [rx,y,Z_MAIN-0.30], radM(20), C[k], 8);
+        addValve([rx,y,Z_MAIN-0.18], [0,0,1], 20);
+      }
+    });
+  });
+
+  // Public restroom 25Ø branch (left)
+  addCyl([1.4, YL.top, Z_MAIN], [1.4, YL.top, Z_MAIN+0.62], radM(25), C.top, 8);
+  addValve([1.4, YL.top, Z_MAIN+0.34], [0,0,1], 25);
+
+  // Bottom 15Ø faucets / drains (5 spots matching blueprint circles)
+  [1.5, 4.4, 10.5, 16.9, 22.0].forEach(fx => {
+    const y = YL.bot;
+    addCyl([fx, y, Z_MAIN], [fx, y+0.44, Z_MAIN], radM(15), C.bot, 8);
+    addValve([fx, y+0.25, Z_MAIN], [0,1,0], 20);
+  });
+
+  // Pipe rack supports every 6m
+  [1.5, 7.5, 13.5, 19.5, 25.5, 31.5, 36.2].forEach(sx => {
+    addBox(sx, 0.675, 0.38, 0.10, 1.78, 0.08, C.support);
+    addBox(sx, -0.14, 0.20, 0.08, 0.08, 0.40, C.support);
+    addBox(sx, 1.48, 0.20, 0.08, 0.08, 0.40, C.support);
+  });
+
+  const vertCount = posArr.length / 3;
+  function mkBuf(data, loc) {
+    const b = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, b);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, 3, gl.FLOAT, false, 0, 0);
+  }
+  mkBuf(posArr, aPos);
+  mkBuf(normArr, aNorm);
+  mkBuf(colArr, aCol);
+
+  // ---- Landmarks & 3D Labels ----
+  const labelData = [
+    { pos:[0.0, 0.5, 2.25], text:'R1 (50/40/40)\n배수변×3', hi:false, sub:false,
+      desc:'좌측 끝 입상관(3관: 50·40·40)입니다. 횡주관 말단에 20Ø 배수변 3개가 설치되어 있습니다.' },
+    { pos:[1.4, 0.0, 1.65], text:'공중변소 25Ø', hi:false, sub:true,
+      desc:'1번관(상단 50Ø)에서 25Ø 분기 + 게이트밸브로 공중변소에 연결됩니다.' },
+    { pos:[3.0, 0.2, 2.15], text:'R2 (40/40)', hi:false, sub:true,
+      desc:'입상 2관(40/40). 하단 구간 관경: 50 / 40 / 50 → 우측 50 / 50 / 50.' },
+    { pos:[6.0, 0.2, 2.15], text:'R3', hi:false, sub:true,
+      desc:'입상 2관 + 20Ø 드레인×2. 우측 R4 사이 도면에 축약 표시(…)가 있습니다.' },
+    { pos:[9.0, 0.2, 2.15], text:'R4 (20Ø DV)', hi:false, sub:true,
+      desc:'입상 2관 + 20Ø 배수변. 우측 본관 관경이 65 / 65 / 50으로 커집니다.' },
+    { pos:[11.4, 0.45, 1.72], text:'신축접수(복식)\n65/65/50', hi:true, sub:false,
+      desc:'벨로우즈형 복식 신축접수(3관: 65 / 65 / 50) 구간입니다. 열팽창 변위를 흡수합니다.' },
+    { pos:[15.6, 0.4, 2.25], text:'R6 (40/100)\n3관→4관', hi:false, sub:true,
+      desc:'여기부터 본관이 3관(80/80/50)에서 4관(80/125/100/50) 체계로 확장됩니다.' },
+    { pos:[19.4, 0.9, 2.30], text:'단일 65Ø ×2\n(R7·R8)', hi:false, sub:false,
+      desc:'중앙부 단일 입상관 2개(각 65Ø, 개폐밸브·드레인 1개씩)가 3번관(100Ø)에서 분기됩니다.' },
+    { pos:[22.0, 1.75, 1.15], text:'15Ø 수전(청소용)', hi:false, sub:true,
+      desc:'도면 중앙 하단에 표기된 청소용 15Ø 수전 분기입니다.' },
+    { pos:[28.0, 0.65, 1.75], text:'신축접수(복식)\n80/125/100/50', hi:true, sub:false,
+      desc:'우측 본관 벨로우즈형 복식 신축접수(4관: 80 / 125 / 100 / 50) 구간입니다.' },
+    { pos:[35.6, 0.4, 2.15], text:'R13', hi:false, sub:true,
+      desc:'인입부 직전 마지막 입상관(2관, 하단 드레인×2).' },
+    { pos:[37.2, 0.65, 2.05], text:'4동 인입부\n압력계·온도계×2\n배수변×4', hi:true, sub:false,
+      desc:'외부(기계실 방향)에서 80 / 100 / 100 / 50으로 들어와 주밸브 4개·압력계 2개·온도계 2개·20Ø 배수변 4개를 거쳐 본관(80 / 125 / 100 / 50)으로 공급됩니다.' },
+  ];
+  const labelsEl = document.getElementById('labels');
+  const labelNodes = labelData.map(d => {
+    const el = document.createElement('div');
+    el.className = 'lbl' + (d.hi ? ' hi' : '') + (d.sub ? ' sub' : '');
+    el.textContent = d.text;
+    el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      document.getElementById('info-title').textContent = d.text.replace('\n', ' · ');
+      document.getElementById('info-body').textContent = d.desc;
+      document.getElementById('info').classList.add('open');
+    });
+    labelsEl.appendChild(el);
+    return { el, ...d };
+  });
+
+  // ---- Camera & controls ----
+  const cam = { x: 40.2, y: -3.2, z: 1.60, yaw: 2.30, pitch: -0.09 };
+  const PRESETS = {
+    entry:    { x: 40.2, y: -3.2, z: 1.60, yaw: 2.30, pitch: -0.09 },
+    bellowsR: { x: 30.8, y: -2.8, z: 1.55, yaw: 2.15, pitch: -0.10 },
+    mid65:    { x: 22.8, y: -3.0, z: 1.60, yaw: 2.12, pitch: -0.10 },
+    bellowsL: { x: 14.0, y: -2.8, z: 1.55, yaw: 2.10, pitch: -0.10 },
+    leftEnd:  { x: 4.0,  y: -2.8, z: 1.55, yaw: 2.25, pitch: -0.10 },
+    overview: { x: 20.0, y: -5.4, z: 5.80, yaw: 1.57, pitch: -0.68 },
+  };
+  let targetPreset = null;
+
+  document.querySelectorAll('.p-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const p = PRESETS[btn.dataset.p];
+      if (p) {
+        targetPreset = { ...p };
+        document.querySelectorAll('.h-btn').forEach(h => {
+          h.classList.toggle('on', Math.abs(parseFloat(h.dataset.h) - p.z) < 0.2);
+        });
+      }
+    });
+  });
+  document.querySelectorAll('.h-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const hz = parseFloat(btn.dataset.h);
+      targetPreset = null;
+      cam.z = hz;
+      if (hz > 4) cam.pitch = -0.58;
+      else if (hz < 1.1) cam.pitch = 0.08;
+      else cam.pitch = -0.08;
+      document.querySelectorAll('.h-btn').forEach(b => b.classList.toggle('on', b === btn));
+    });
+  });
+
+  let showLabels = true;
+  document.getElementById('btn-lbl').addEventListener('click', (e) => {
+    showLabels = !showLabels;
+    e.currentTarget.classList.toggle('on', showLabels);
+    labelsEl.style.display = showLabels ? 'block' : 'none';
+  });
+  const legendEl = document.getElementById('legend');
+  document.getElementById('btn-lg').addEventListener('click', (e) => {
+    const open = legendEl.classList.toggle('open');
+    e.currentTarget.classList.toggle('on', open);
+  });
+  document.getElementById('info-close').addEventListener('click', () => {
+    document.getElementById('info').classList.remove('open');
+  });
+
+  const hintEl = document.getElementById('hint');
+  setTimeout(() => hintEl.classList.add('hide'), 5000);
+
+  // Look drag (on canvas)
+  let lookId = null, lastX = 0, lastY = 0;
+  canvas.addEventListener('pointerdown', (e) => {
+    lookId = e.pointerId; lastX = e.clientX; lastY = e.clientY;
+    targetPreset = null;
+    hintEl.classList.add('hide');
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== lookId) return;
+    const dx = e.clientX - lastX, dy = e.clientY - lastY;
+    lastX = e.clientX; lastY = e.clientY;
+    cam.yaw -= dx * 0.0045;
+    cam.pitch = Math.max(-1.25, Math.min(1.15, cam.pitch - dy * 0.0045));
+  });
+  function endLook(e) { if (e.pointerId === lookId) lookId = null; }
+  canvas.addEventListener('pointerup', endLook);
+  canvas.addEventListener('pointercancel', endLook);
+
+  // Virtual joystick
+  const joy = document.getElementById('joy');
+  const knob = document.getElementById('knob');
+  let joyId = null, jx = 0, jy = 0;
+  function updateJoy(cx, cy) {
+    const r = joy.getBoundingClientRect();
+    const ox = r.left + r.width/2, oy = r.top + r.height/2;
+    const maxR = 36;
+    let dx = cx - ox, dy = cy - oy;
+    const d = Math.hypot(dx, dy);
+    if (d > maxR) { dx = dx/d*maxR; dy = dy/d*maxR; }
+    jx = dx / maxR; jy = -dy / maxR; // jy > 0 forward
+    knob.style.transform = `translate(${dx}px, ${dy}px)`;
+  }
+  joy.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    joyId = e.pointerId; targetPreset = null;
+    hintEl.classList.add('hide');
+    joy.setPointerCapture(e.pointerId);
+    updateJoy(e.clientX, e.clientY);
+  });
+  joy.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== joyId) return;
+    updateJoy(e.clientX, e.clientY);
+  });
+  function endJoy(e) {
+    if (e.pointerId !== joyId) return;
+    joyId = null; jx = 0; jy = 0;
+    knob.style.transform = 'translate(0,0)';
+  }
+  joy.addEventListener('pointerup', endJoy);
+  joy.addEventListener('pointercancel', endJoy);
+
+  // Keyboard (for tablet/desktop view-only link)
+  const keys = {};
+  window.addEventListener('keydown', (e) => { keys[e.code] = true; });
+  window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+  // ---- Matrix math ----
+  function mulMat4(a, b) {
+    const out = new Float32Array(16);
+    for (let i=0; i<4; i++) {
+      for (let j=0; j<4; j++) {
+        out[j*4+i] = a[i]*b[j*4] + a[4+i]*b[j*4+1] + a[8+i]*b[j*4+2] + a[12+i]*b[j*4+3];
+      }
+    }
+    return out;
+  }
+  function perspective(fov, aspect, near, far) {
+    const f = 1/Math.tan(fov/2), nf = 1/(near-far);
+    return new Float32Array([f/aspect,0,0,0, 0,f,0,0, 0,0,(far+near)*nf,-1, 0,0,2*far*near*nf,0]);
+  }
+  function lookAt(eye, target, up) {
+    const f = vnorm([target[0]-eye[0], target[1]-eye[1], target[2]-eye[2]]);
+    const s = vnorm(cross(f, up));
+    const u = cross(s, f);
+    return new Float32Array([
+      s[0], u[0], -f[0], 0,
+      s[1], u[1], -f[1], 0,
+      s[2], u[2], -f[2], 0,
+      -(s[0]*eye[0]+s[1]*eye[1]+s[2]*eye[2]),
+      -(u[0]*eye[0]+u[1]*eye[1]+u[2]*eye[2]),
+      (f[0]*eye[0]+f[1]*eye[1]+f[2]*eye[2]),
+      1
+    ]);
+  }
+
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.floor(window.innerWidth * dpr);
+    const h = Math.floor(window.innerHeight * dpr);
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w; canvas.height = h;
+      gl.viewport(0, 0, w, h);
+    }
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  const posText = document.getElementById('pos-text');
+  let lastT = performance.now();
+
+  function frame(now) {
+    const dt = Math.min((now - lastT) / 1000, 0.05);
+    lastT = now;
+
+    if (targetPreset) {
+      const k = 1 - Math.exp(-6.5 * dt);
+      cam.x += (targetPreset.x - cam.x) * k;
+      cam.y += (targetPreset.y - cam.y) * k;
+      cam.z += (targetPreset.z - cam.z) * k;
+      cam.yaw += (targetPreset.yaw - cam.yaw) * k;
+      cam.pitch += (targetPreset.pitch - cam.pitch) * k;
+      if (Math.hypot(targetPreset.x - cam.x, targetPreset.y - cam.y, targetPreset.z - cam.z) < 0.03) {
+        targetPreset = null;
+      }
+    } else {
+      let mx = jx, my = jy;
+      if (keys['KeyW'] || keys['ArrowUp']) my += 1;
+      if (keys['KeyS'] || keys['ArrowDown']) my -= 1;
+      if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
+      if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
+      if (mx !== 0 || my !== 0) {
+        const spd = 4.6 * dt;
+        const fx = Math.cos(cam.yaw), fy = Math.sin(cam.yaw);
+        const rx = Math.sin(cam.yaw), ry = -Math.cos(cam.yaw);
+        cam.x = Math.max(-2.5, Math.min(42.5, cam.x + (fx*my + rx*mx) * spd));
+        cam.y = Math.max(-5.6, Math.min(1.85, cam.y + (fy*my + ry*mx) * spd));
+      }
+    }
+
+    const secName = cam.x > 35.8 ? '4동 인입부'
+      : cam.x > 25.5 ? '우측 4관(80/125/100/50)'
+      : cam.x > 16.5 ? '중앙(65Ø×2·15Ø수전)'
+      : cam.x > 9.5  ? '좌중앙(65/65/50)'
+      : '좌측 3관(50/40/50)';
+    posText.textContent = `위치: ${secName} · ${cam.x.toFixed(1)}m`;
+
+    const eye = [cam.x, cam.y, cam.z];
+    const dir = [Math.cos(cam.pitch)*Math.cos(cam.yaw), Math.cos(cam.pitch)*Math.sin(cam.yaw), Math.sin(cam.pitch)];
+    const target = [eye[0]+dir[0], eye[1]+dir[1], eye[2]+dir[2]];
+    const vp = mulMat4(perspective(58*Math.PI/180, canvas.width/canvas.height, 0.1, 100), lookAt(eye, target, [0,0,1]));
+
+    gl.enable(gl.DEPTH_TEST);
+    gl.clearColor(0.08, 0.12, 0.19, 1.0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.uniformMatrix4fv(uVP, false, vp);
+    gl.uniform3f(uCamPos, eye[0], eye[1], eye[2]);
+    gl.drawArrays(gl.TRIANGLES, 0, vertCount);
+
+    // Project 3D labels
+    if (showLabels) {
+      const W = window.innerWidth, H = window.innerHeight;
+      for (const l of labelNodes) {
+        const px = l.pos[0], py = l.pos[1], pz = l.pos[2];
+        const dist = Math.hypot(px-eye[0], py-eye[1], pz-eye[2]);
+        const cx = vp[0]*px + vp[4]*py + vp[8]*pz + vp[12];
+        const cy = vp[1]*px + vp[5]*py + vp[9]*pz + vp[13];
+        const cw = vp[3]*px + vp[7]*py + vp[11]*pz + vp[15];
+        if (cw <= 0.2 || dist > 26 || (l.sub && dist > 15)) {
+          l.el.style.display = 'none';
+          continue;
+        }
+        const sx = (cx / cw * 0.5 + 0.5) * W;
+        const sy = (-cy / cw * 0.5 + 0.5) * H;
+        if (sx < -40 || sx > W+40 || sy < 30 || sy > H-40) {
+          l.el.style.display = 'none';
+          continue;
+        }
+        l.el.style.display = 'block';
+        l.el.style.left = sx + 'px';
+        l.el.style.top = sy + 'px';
+      }
+    }
+
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
