@@ -228,8 +228,8 @@
 
 <div class="hud-top">
   <div class="title-pill">
-    <h1>4동 지하 횡주관 3D</h1>
-    <div class="pos" id="pos-text">위치: 4동 인입부 · 38m</div>
+    <h1>4동 지하~7층 배관 3D</h1>
+    <div class="pos" id="pos-text">위치: 지하 · 4동 인입부 · 38m</div>
   </div>
   <div class="top-btns">
     <button class="btn on" id="btn-lbl">라벨</button>
@@ -246,8 +246,9 @@
   <div class="lg-row"><span class="sw" style="background:#ebc726"></span>게이트밸브 / 20Ø 배수변</div>
   <div class="lg-row"><span class="sw" style="background:#596170"></span>신축접수 (벨로우즈형 복식)</div>
   <div class="lg-row"><span class="sw" style="background:#f2f4f8"></span>압력계×2 / 온도계×2</div>
+  <div class="lg-row"><span class="sw" style="background:#0da6a6"></span>세대 분기관 40/40 — 1~7층, A·B·C 입상 4곳</div>
   <div class="lg-note">
-    도면이 <b>축척: 임의</b>라서 수평 간격(총 약 40m)은 걷기 편하도록 대표 간격으로 잡았습니다. 화면 드래그로 둘러보고, 왼쪽 조이스틱(PC는 WASD)으로 걸어 다닐 수 있어요.
+    도면이 <b>축척: 임의</b>라서 수평 간격(총 약 40m)과 층고(3m)는 걷기 편하도록 대표 간격으로 잡았습니다. 화면 드래그로 둘러보고, 왼쪽 조이스틱(PC는 WASD)으로 걸어 다니고, 오른쪽 ▲▼(PC는 Q·E)으로 층 사이를 오르내릴 수 있어요.
   </div>
 </div>
 
@@ -259,7 +260,7 @@
   <div id="info-body"></div>
 </div>
 
-<div class="hint-bar" id="hint">화면 드래그: 둘러보기 · 왼쪽 원: 이동 · 라벨 탭: 정보</div>
+<div class="hint-bar" id="hint">드래그: 둘러보기 · 왼쪽 원: 이동 · ▲▼: 층 이동 · 라벨: 정보</div>
 
 <div class="hud-bot">
   <div class="bot-row">
@@ -268,17 +269,22 @@
       <div id="joy-hint">이동</div>
     </div>
     <div class="height-col">
-      <button class="h-btn" data-h="0.85">낮게</button>
-      <button class="h-btn on" data-h="1.60">눈높이</button>
-      <button class="h-btn" data-h="5.80">위에서</button>
+      <button class="h-btn" id="btn-up">▲ 위로</button>
+      <button class="h-btn" id="btn-down">▼ 아래로</button>
     </div>
   </div>
   <div class="presets">
-    <button class="p-btn" data-p="entry">4동 인입부</button>
+    <button class="p-btn" data-p="entry">지하 인입부</button>
     <button class="p-btn" data-p="bellowsR">신축접수(우)</button>
     <button class="p-btn" data-p="mid65">65Ø · 15Ø수전</button>
-    <button class="p-btn" data-p="bellowsL">신축접수(좌)</button>
-    <button class="p-btn" data-p="leftEnd">좌측 끝 · 배수변×3</button>
+    <button class="p-btn" data-p="leftEnd">좌측 끝</button>
+    <button class="p-btn" data-p="f1">1층</button>
+    <button class="p-btn" data-p="f2">2층</button>
+    <button class="p-btn" data-p="f3">3층</button>
+    <button class="p-btn" data-p="f4">4층</button>
+    <button class="p-btn" data-p="f5">5층</button>
+    <button class="p-btn" data-p="f6">6층</button>
+    <button class="p-btn" data-p="f7">7층</button>
     <button class="p-btn" data-p="overview">전체 조감도</button>
   </div>
 </div>
@@ -327,8 +333,8 @@
       float spec = pow(max(dot(N, H), 0.0), 28.0) * 0.24;
       vec3 col = vCol * (ambient + d1 * 0.62 + d2 * 0.24) + vec3(spec);
       float dist = length(uCamPos - vWPos);
-      float fog = smoothstep(14.0, 56.0, dist);
-      col = mix(col, vec3(0.08, 0.12, 0.19), fog * 0.72);
+      float fog = smoothstep(18.0, 86.0, dist);
+      col = mix(col, vec3(0.08, 0.12, 0.19), fog * 0.70);
       gl_FragColor = vec4(col, 1.0);
     }
   `;
@@ -568,6 +574,71 @@
     addBox(sx, 1.48, 0.20, 0.08, 0.08, 0.40, C.support);
   });
 
+  // ---- Upper floors 1F ~ 7F ----
+  const N_FLOORS = 7;
+  const Z_1F = 3.5;                       // 1층 바닥
+  const FH = 3.0;                         // 층고
+  const Z_ROOF = Z_1F + N_FLOORS * FH;    // 24.5 (7층 천장)
+  const floorZ = (n) => Z_1F + (n - 1) * FH;
+
+  // 바닥 슬래브(1~7층) · 앞쪽 절단면 보 · 뒷벽 · 천장 등기구
+  for (let n = 1; n <= N_FLOORS; n++) {
+    const zf = floorZ(n);
+    for (let x = -4; x < 44; x += 4) {
+      for (let y = -6; y < 2.36; y += 4) {
+        const isA = ((((x + 4) / 4) + ((y + 6) / 4)) & 1) === 0;
+        const col = isA ? C.floorA : C.floorB;
+        pushQuad([x,y,zf+0.13], [x+4,y,zf+0.13], [x+4,y+4,zf+0.13], [x,y+4,zf+0.13], col);
+        pushQuad([x,y+4,zf-0.13], [x+4,y+4,zf-0.13], [x+4,y,zf-0.13], [x,y,zf-0.13], col);
+      }
+    }
+    pushQuad([-4,-6,zf-0.36], [44,-6,zf-0.36], [44,-6,zf+0.13], [-4,-6,zf+0.13], C.beam);
+    pushQuad([-4, 2.35, zf-0.13], [44, 2.35, zf-0.13], [44, 2.35, zf+FH-0.13], [-4, 2.35, zf+FH-0.13], C.wall);
+    for (let x = -2; x <= 42; x += 6) {
+      if (x < 40) addBox(x + 3, -1.4, zf + FH - 0.42, 1.4, 0.22, 0.06, C.light);
+    }
+  }
+
+  // 7층 위 지붕 슬래브
+  for (let x = -4; x < 44; x += 4) {
+    for (let y = -6; y < 2.36; y += 4) {
+      const isA = ((((x + 4) / 4) + ((y + 6) / 4)) & 1) === 0;
+      pushQuad([x,y,Z_ROOF+0.13], [x+4,y,Z_ROOF+0.13], [x+4,y+4,Z_ROOF+0.13], [x,y+4,Z_ROOF+0.13], isA ? C.floorA : C.floorB);
+      pushQuad([x,y+4,Z_ROOF-0.13], [x+4,y+4,Z_ROOF-0.13], [x+4,y,Z_ROOF-0.13], [x,y,Z_ROOF-0.13], isA ? C.floorB : C.floorA);
+    }
+  }
+  pushQuad([-4,-6,Z_ROOF-0.36], [44,-6,Z_ROOF-0.36], [44,-6,Z_ROOF+0.13], [-4,-6,Z_ROOF+0.13], C.beam);
+  pushQuad([-4, 2.35, Z_ROOF-0.13], [44, 2.35, Z_ROOF-0.13], [44, 2.35, Z_ROOF+0.13], [-4, 2.35, Z_ROOF+0.13], C.wall);
+
+  // 입상관을 7층 천장까지 이어 올림
+  risers.forEach(([rx, lines]) => {
+    lines.forEach(([k, dn]) => {
+      addCyl([rx, YL[k], Z_TOP], [rx, YL[k], Z_ROOF - 0.15], radM(dn), C[k], 8);
+    });
+  });
+
+  // ---- 층별 세대 분기관 (1~7층, A·B·C 입상 4곳) ----
+  const branchRisers = [
+    [0.0,  'A', [['mid1',40],['bot',40]]],
+    [12.6, 'B', [['top',40],['mid1',40]]],
+    [15.6, 'C', [['top',40],['mid1',40]]],
+    [23.6, 'C', [['top',40],['mid1',100]]],
+  ];
+  for (let n = 1; n <= N_FLOORS; n++) {
+    const zb = floorZ(n) + FH - 0.62;
+    branchRisers.forEach(([rx, tag, pipes]) => {
+      pipes.forEach(([k, dn]) => {
+        const yp = YL[k];
+        const r = radM(dn);
+        addCyl([rx, yp, zb], [rx, yp - 2.25, zb], r, C[k], 8);
+        addValve([rx, yp - 0.48, zb], [0,1,0], dn);
+        addValve([rx, yp - 1.05, zb], [0,1,0], dn);
+        addCyl([rx, yp - 2.25, zb], [rx, yp - 2.25, zb - 0.62], r, C[k], 8);
+        addValve([rx, yp - 2.25, zb - 0.40], [0,0,1], dn);
+      });
+    });
+  }
+
   const vertCount = posArr.length / 3;
   function mkBuf(data, loc) {
     const b = gl.createBuffer();
@@ -615,6 +686,18 @@
     { pos:[37.2, 0.65, 2.05], text:'4동 인입부\n압력계·온도계×2\n배수변×4', hi:true, sub:false,
       desc:'외부에서 80 / 100 / 100 / 50으로 들어와 주밸브 4개·압력계 2개·온도계 2개·20Ø 배수변 4개를 거쳐 본관(80 / 125 / 100 / 50)으로 공급됩니다.' },
   ];
+  for (let n = 1; n <= N_FLOORS; n++) {
+    labelData.push({ pos:[20.5, -5.9, floorZ(n) + 1.55], text: n + '층', hi:true, sub:false,
+      desc: n + '층입니다. 입상관 12개(A·B·C·D)가 지하에서 이 층을 뚫고 7층까지 올라가고, A·B·C 입상 4곳에서 각 층 세대 분기관(40/40)이 나옵니다.' });
+  }
+  branchRisers.forEach(([rx, tag, pipes]) => {
+    const dnTxt = pipes.map(p => p[1]).join('/');
+    for (let n = 1; n <= N_FLOORS; n++) {
+      labelData.push({ pos:[rx, YL[pipes[0][0]] - 1.55, floorZ(n) + FH - 0.58],
+        text: n + '층 ' + tag + ' ' + dnTxt, hi:false, sub:true,
+        desc: n + '층 ' + tag + ' 입상 세대 분기관(' + dnTxt + ')입니다. 밸브 2개를 지나 세대 쪽으로 분기하고 아래로 내려갑니다.' });
+    }
+  });
   const labelsEl = document.getElementById('labels');
   const labelNodes = labelData.map(d => {
     const el = document.createElement('div');
@@ -638,32 +721,35 @@
     mid65:    { x: 22.8, y: -3.0, z: 1.60, yaw: 2.12, pitch: -0.10 },
     bellowsL: { x: 14.0, y: -2.8, z: 1.55, yaw: 2.10, pitch: -0.10 },
     leftEnd:  { x: 4.0,  y: -2.8, z: 1.55, yaw: 2.25, pitch: -0.10 },
-    overview: { x: 20.0, y: -5.4, z: 5.80, yaw: 1.57, pitch: -0.68 },
+    overview: { x: 19.5, y: -27.0, z: 12.6, yaw: 1.57, pitch: 0.0 },
   };
+  for (let n = 1; n <= N_FLOORS; n++) {
+    PRESETS['f' + n] = { x: 9.0, y: -3.6, z: floorZ(n) + 1.60, yaw: 0.30, pitch: -0.05 };
+  }
   let targetPreset = null;
 
   document.querySelectorAll('.p-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       const p = PRESETS[btn.dataset.p];
-      if (p) {
-        targetPreset = { ...p };
-        document.querySelectorAll('.h-btn').forEach(h => {
-          h.classList.toggle('on', Math.abs(parseFloat(h.dataset.h) - p.z) < 0.2);
-        });
-      }
+      if (p) targetPreset = { ...p };
     });
   });
-  document.querySelectorAll('.h-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const hz = parseFloat(btn.dataset.h);
-      targetPreset = null;
-      cam.z = hz;
-      if (hz > 4) cam.pitch = -0.58;
-      else if (hz < 1.1) cam.pitch = 0.08;
-      else cam.pitch = -0.08;
-      document.querySelectorAll('.h-btn').forEach(b => b.classList.toggle('on', b === btn));
+  // 층 이동 (누르고 있으면 상승/하강)
+  const vert = { dir: 0 };
+  function bindHold(btn, dir) {
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      vert.dir = dir; targetPreset = null;
+      btn.classList.add('on');
+      btn.setPointerCapture(e.pointerId);
     });
-  });
+    const end = () => { if (vert.dir === dir) { vert.dir = 0; btn.classList.remove('on'); } };
+    btn.addEventListener('pointerup', end);
+    btn.addEventListener('pointercancel', end);
+    btn.addEventListener('lostpointercapture', end);
+  }
+  bindHold(document.getElementById('btn-up'), 1);
+  bindHold(document.getElementById('btn-down'), -1);
 
   let showLabels = true;
   document.getElementById('btn-lbl').addEventListener('click', (e) => {
@@ -811,14 +897,24 @@
         cam.x = Math.max(-2.5, Math.min(42.5, cam.x + (fx*my + rx*mx) * spd));
         cam.y = Math.max(-5.6, Math.min(1.85, cam.y + (fy*my + ry*mx) * spd));
       }
+      const vz = vert.dir
+        + ((keys['KeyE'] || keys['PageUp']) ? 1 : 0)
+        - ((keys['KeyQ'] || keys['PageDown']) ? 1 : 0);
+      if (vz !== 0) {
+        cam.z = Math.max(0.45, Math.min(Z_ROOF - 0.35, cam.z + vz * 3.2 * dt));
+        hintEl.classList.add('hide');
+      }
     }
 
+    const fl = cam.z >= Z_1F - 0.30
+      ? Math.min(N_FLOORS, Math.floor((cam.z - (Z_1F - 0.30)) / FH) + 1)
+      : 0;
     const secName = cam.x > 35.8 ? '4동 인입부'
       : cam.x > 25.5 ? '우측 4관(80/125/100/50)'
       : cam.x > 16.5 ? '중앙(65Ø×2·15Ø수전)'
       : cam.x > 9.5  ? '좌중앙(65/65/50)'
       : '좌측 3관(50/40/50)';
-    posText.textContent = `위치: ${secName} · ${cam.x.toFixed(1)}m`;
+    posText.textContent = `위치: ${fl === 0 ? '지하' : fl + '층'} · ${secName} · ${cam.x.toFixed(1)}m`;
 
     const eye = [cam.x, cam.y, cam.z];
     const dir = [Math.cos(cam.pitch)*Math.cos(cam.yaw), Math.cos(cam.pitch)*Math.sin(cam.yaw), Math.sin(cam.pitch)];
