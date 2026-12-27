@@ -748,10 +748,10 @@
 
   // --- 가로동 주관 : 1번관 ~ 4번관 (평면도 상 하에서 내려오는 4줄) ---
   const hLines = [
-    { k:'top',  y:1.30, dn:125, note:'1번관 125(고층부)' },
-    { k:'mid1', y:1.06, dn:80,  note:'2번관 80(저층부)' },
-    { k:'mid2', y:0.74, dn:80,  note:'3번관 80(저층부)' },
-    { k:'bot',  y:0.50, dn:125, note:'4번관 125(고층부)' },
+    { k:'top',  y:0.00, dn:125, note:'1번관 125(고층부)' },
+    { k:'mid1', y:0.45, dn:80,  note:'2번관 80(저층부)' },
+    { k:'mid2', y:0.90, dn:80,  note:'3번관 80(저층부)' },
+    { k:'bot',  y:1.35, dn:125, note:'4번관 125(고층부)' },
   ];
   hLines.forEach(L => {
     addCyl(B.pipe, [X_START, L.y, Z_PLAN], [X_EAST, L.y, Z_PLAN], radM(L.dn), C[L.k], 12);
@@ -770,21 +770,21 @@
   });
 
   // --- 벨로우즈형 복식 신축접수 2곳 (가로동 중앙 · 세로동 인입 직근) ---
-  addBellowsH(11.0, 11.9, 1.06, Z_PLAN, 80);
-  addBellowsH(11.0, 11.9, 1.30, Z_PLAN, 125);
-  addBellowsH(11.0, 11.9, 0.74, Z_PLAN, 80);
-  addBellowsH(11.0, 11.9, 0.50, Z_PLAN, 125);
-  addBellowsV(X_TURN+0.55, 1.30, Z_PLAN, Z_PLAN+0.55, 125);
-  addBellowsV(X_TURN+0.55, 1.06, Z_PLAN, Z_PLAN+0.55, 80);
+  addBellowsH(11.0, 11.9, 0.00, Z_PLAN, 125);
+  addBellowsH(11.0, 11.9, 0.45, Z_PLAN, 80);
+  addBellowsH(11.0, 11.9, 0.90, Z_PLAN, 80);
+  addBellowsH(11.0, 11.9, 1.35, Z_PLAN, 125);
+  addBellowsV(X_TURN+0.55, 0.00, Z_PLAN, Z_PLAN+0.55, 125);
+  addBellowsV(X_TURN+0.55, 0.45, Z_PLAN, Z_PLAN+0.55, 80);
 
   // --- 파이프 앙카 (가로동 좌측 끝, 세로동 하단 끝) ---
-  [[X_START+0.6, 1.30],[X_START+0.6, 0.50],[X_TURN+0.4, 0.74]].forEach(([ax, ay]) => {
+  [[X_START+0.6, 0.00],[X_START+0.6, 1.35],[X_TURN+0.4, 0.90]].forEach(([ax, ay]) => {
     addBox(B.pipe, ax, ay+0.16, Z_PLAN, 0.16, 0.10, 0.26, C.support, 1);
     addCyl(B.pipe, [ax, ay+0.20, Z_PLAN], [ax, ay+0.72, Z_PLAN], 0.03, C.support, 8);
   });
 
   // --- 세로동 (동쪽 인입) : 배치도 배관에 연결, 압력계 · 온도계 ×4 ---
-  const eastY = [1.30, 1.06, 0.74, 0.50];
+  const eastY = [0.00, 0.45, 0.90, 1.35];
   const eastDn = [125, 80, 80, 125];
   eastY.forEach((y, i) => {
     const k = hLines[i].k, dn = eastDn[i];
@@ -834,17 +834,17 @@
     { pos:[23.0, 0.90, Z_PH2+2.95], text:'T-7 고가수조', hi:false, sub:false, tank:true,
       desc:'옥탑 2층 우측 고가수조(T-7). 오른쪽 D(65Ø) 입상관과 연결됩니다.' },
     // ---- 1층 난방배관 평면도 (1/200) ----
-    { pos:[17.0, 1.30, Z_PLAN+0.62], text:'1층 난방배관 주관\n125/80/80/125', hi:true, sub:false,
+    { pos:[17.0, 0.05, Z_PLAN+0.62], text:'1층 난방배관 주관\n125/80/80/125', hi:true, sub:false,
       desc:'1층 난방배관 평면도(축척 1/200)의 가로동 주관입니다. 좌측 끝(x=-0.4m)부터 동쪽 인입부까지 4줄이 이어지고, 위에서부터 125(고층부)·80(저층부)·80(저층부)·125(고층부) 4줄로, 입상 분기 지점에서 위층으로 갈라집니다.' },
-    { pos:[11.45, 1.62, Z_PLAN], text:'신축접수(복식)\n가로동 중앙', hi:true, sub:false,
+    { pos:[11.45, 0.30, Z_PLAN], text:'신축접수(복식)\n가로동 중앙', hi:true, sub:false,
       desc:'가로동 중앙의 벨로우즈형 복식 신축접수입니다. 4줄 주관 모두에 걸려 있습니다.' },
-    { pos:[X_TURN+0.55, 1.90, Z_PLAN+0.30], text:'신축접수(복식)\n세로동 입구', hi:true, sub:false,
+    { pos:[X_TURN+0.55, 0.60, Z_PLAN+0.30], text:'신축접수(복식)\n세로동 입구', hi:true, sub:false,
       desc:'동쪽 인입부 직근의 밸로우즈형 복식 신축접수입니다.' },
-    { pos:[X_EAST, 1.06, Z_PLAN-0.30], text:'배치도 배관 연결\n압력계·온도계×4', hi:false, sub:false,
+    { pos:[X_EAST, 0.45, Z_PLAN-0.30], text:'배치도 배관 연결\n압력계·온도계×4', hi:false, sub:false,
       desc:'외부 배치도 배관과 연결되는 1층 인입부입니다. 125/80/80/125 주밸브와 압력계·온도계×4, 20Ø 배수변×4가 있습니다.' },
-    { pos:[X_START+0.9, 0.50, Z_PLAN+0.55], text:'파이프 앙카\n가로동 좌측 끝', hi:false, sub:false,
+    { pos:[X_START+0.9, 1.35, Z_PLAN+0.55], text:'파이프 앙카\n가로동 좌측 끝', hi:false, sub:false,
       desc:'가로동 좌측 말단의 파이프 앙카입니다.' },
-    { pos:[18.0, 1.30, Z_PLAN+0.95], text:'1층 입상 분기 지점', hi:false, sub:false,
+    { pos:[18.0, 0.00, Z_PLAN+0.95], text:'1층 입상 분기 지점', hi:false, sub:false,
       desc:'1층 주관에서 위층 입상관으로 갈라지는 분기 지점입니다. 기존 입상관과 겹치지 않게 분기 스텁과 20Ø 배수변만 짧게 표시했습니다.' },
   ];
   const labelsEl = document.getElementById('labels');
@@ -869,7 +869,7 @@
     bellowsR: { x: 30.8, y: -2.8, z: 1.55, yaw: 2.15, pitch: -0.10 },
     mid65:    { x: 22.8, y: -3.0, z: 1.60, yaw: 2.12, pitch: -0.10 },
     leftEnd:  { x: 4.0,  y: -2.8, z: 1.55, yaw: 2.25, pitch: -0.10 },
-    heat1f:   { x: 7.0,  y: -2.6, z: Z_1F+2.35, yaw: 0.95, pitch: -0.14 },
+    heat1f:   { x: 7.0,  y: -3.2, z: Z_1F+2.45, yaw: 1.05, pitch: -0.14 },
     heatEast: { x: 31.0, y: -3.0, z: Z_1F+2.35, yaw: 0.80, pitch: -0.13 },
     f1:       { x: 10.0, y: -3.6, z: floorZ(1)+1.6, yaw: 0.35, pitch: -0.05 },
     f5:       { x: 10.0, y: -3.6, z: floorZ(5)+1.6, yaw: 0.35, pitch: -0.05 },
