@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>4동 1층 난방배관 + 입상관 통합 3D</title>
+<title>4동 1층 난방배관(지하) + 입상관 통합 3D</title>
 <style>
   :root {
     --panel: rgba(12, 18, 30, 0.78);
@@ -169,7 +169,7 @@
 
 <div class="hud-top">
   <div class="title-pill">
-    <h1>4동 1층 난방배관 + 입상관 통합 3D</h1>
+    <h1>4동 1층 난방배관(지하) + 입상관 통합 3D</h1>
     <div class="pos" id="pos-text">위치: 지하 · 4동 인입부 · 38m</div>
   </div>
   <div class="top-btns">
@@ -222,7 +222,7 @@
     <button class="p-btn" data-p="bellowsR">지하 신축</button>
     <button class="p-btn" data-p="mid65">65Ø·수전</button>
     <button class="p-btn" data-p="leftEnd">좌측 끝</button>
-    <button class="p-btn" data-p="heat1f">1층 난방</button>
+    <button class="p-btn" data-p="heat1f">1층 난방(지하)</button>
     <button class="p-btn" data-p="heatEast">1층 인입·세로동</button>
     <button class="p-btn" data-p="f5">5층</button>
     <button class="p-btn" data-p="f89">8~9층 신축</button>
@@ -733,18 +733,16 @@
   addCyl(B.pipe, [23.0,0.45,Z_PH2], [23.0,0.45,Z_ROOF_HDR], radM(100), C.top, 10);
 
   // ================= 4동 1층 난방배관 평면도 (축척 1/200) =================
-  // 1층 바닥(z = Z_1F) 바로 위에 얹고, 지하~옥탑 입상관과 같은 좌표계를 씁니다.
+  // 1층 난방 주관은 지하 천장(1층 바닥 바로 아래)에 있습니다.
   const ZH = Z_1F;               // 1층 난방배관 매설 바닥 높이
   const ZF = Z_1F + FH;          // 1층 천장 높이
   const heatRisers = [0.0, 3.0, 6.0, 9.0, 12.6, 15.6, 18.4, 20.8, 23.6, 26.8, 30.0, 33.2];
-  const Z_PLAN = ZH + 0.95;      // 1층 바닥 위 0.95m (평면도 주관 위치)
+  const Z_PLAN = ZH - 0.55;      // 지하 천장(1층 바닥 아래) 높이에 설치되는 1층 난방 주관
   const X_EAST = 37.2;           // 세로동 = 동쪽 인입 구간
   const X_TURN = 28.0, X_SOUTH = 15.0, X_START = -0.4;
 
   // --- 1층 바닥 상판(난방배관이 살짝 보이도록) + 구획 벽체 ---
-  pushQuad(B.floor, [X_START,-5.96,ZH+0.02], [X_EAST+0.1,-5.96,ZH+0.02], [X_EAST+0.1,-4.0,ZH+0.02], [X_START,-4.0,ZH+0.02], C.floor, 10, 1);
 
-  addBox(B.wall, X_EAST+0.06, -4.98, ZH+0.75, 0.16, 1.9, 1.5, C.wall, 0.4);
 
   // --- 가로동 주관 : 1번관 ~ 4번관 (평면도 상 하에서 내려오는 4줄) ---
   const hLines = [
@@ -835,7 +833,7 @@
       desc:'옥탑 2층 우측 고가수조(T-7). 오른쪽 D(65Ø) 입상관과 연결됩니다.' },
     // ---- 1층 난방배관 평면도 (1/200) ----
     { pos:[17.0, 0.05, Z_PLAN+0.62], text:'1층 난방배관 주관\n125/80/80/125', hi:true, sub:false,
-      desc:'1층 난방배관 평면도(축척 1/200)의 가로동 주관입니다. 좌측 끝(x=-0.4m)부터 동쪽 인입부까지 4줄이 이어지고, 위에서부터 125(고층부)·80(저층부)·80(저층부)·125(고층부) 4줄로, 입상 분기 지점에서 위층으로 갈라집니다.' },
+      desc:'1층 난방배관 평면도(축척 1/200)의 가로동 주관입니다. 실제로는 지하 천장(1층 바닥 아래)에 시공돼 있고, 좌측 끝부터 동쪽 인입부까지 4줄이 이어집니다. 위에서부터 125(고층부)·80(저층부)·80(저층부)·125(고층부) 4줄로, 입상 분기 지점에서 위층으로 갈라집니다.' },
     { pos:[11.45, 0.30, Z_PLAN], text:'신축접수(복식)\n가로동 중앙', hi:true, sub:false,
       desc:'가로동 중앙의 벨로우즈형 복식 신축접수입니다. 4줄 주관 모두에 걸려 있습니다.' },
     { pos:[X_TURN+0.55, 0.60, Z_PLAN+0.30], text:'신축접수(복식)\n세로동 입구', hi:true, sub:false,
@@ -844,7 +842,7 @@
       desc:'외부 배치도 배관과 연결되는 1층 인입부입니다. 125/80/80/125 주밸브와 압력계·온도계×4, 20Ø 배수변×4가 있습니다.' },
     { pos:[X_START+0.9, 1.35, Z_PLAN+0.55], text:'파이프 앙카\n가로동 좌측 끝', hi:false, sub:false,
       desc:'가로동 좌측 말단의 파이프 앙카입니다.' },
-    { pos:[18.0, 0.00, Z_PLAN+0.95], text:'1층 입상 분기 지점', hi:false, sub:false,
+    { pos:[18.0, 0.00, Z_PLAN+0.95], text:'1층 난방 입상 분기', hi:false, sub:false,
       desc:'1층 주관에서 위층 입상관으로 갈라지는 분기 지점입니다. 기존 입상관과 겹치지 않게 분기 스텁과 20Ø 배수변만 짧게 표시했습니다.' },
   ];
   const labelsEl = document.getElementById('labels');
@@ -869,8 +867,8 @@
     bellowsR: { x: 30.8, y: -2.8, z: 1.55, yaw: 2.15, pitch: -0.10 },
     mid65:    { x: 22.8, y: -3.0, z: 1.60, yaw: 2.12, pitch: -0.10 },
     leftEnd:  { x: 4.0,  y: -2.8, z: 1.55, yaw: 2.25, pitch: -0.10 },
-    heat1f:   { x: 7.0,  y: -3.2, z: Z_1F+2.45, yaw: 1.05, pitch: -0.14 },
-    heatEast: { x: 31.0, y: -3.0, z: Z_1F+2.35, yaw: 0.80, pitch: -0.13 },
+    heat1f:   { x: 7.0,  y: -3.4, z: 2.45, yaw: 1.05, pitch: 0.06 },
+    heatEast: { x: 31.0, y: -3.4, z: 2.45, yaw: 0.85, pitch: 0.06 },
     f1:       { x: 10.0, y: -3.6, z: floorZ(1)+1.6, yaw: 0.35, pitch: -0.05 },
     f5:       { x: 10.0, y: -3.6, z: floorZ(5)+1.6, yaw: 0.35, pitch: -0.05 },
     f89:      { x: 19.6, y: -4.2, z: floorZ(8)+2.4, yaw: 1.57, pitch: -0.02 },
