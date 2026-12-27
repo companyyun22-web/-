@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>보일러실 확대 증기·위생배관 3D</title>
+<style>
+  :root {
+    --panel: rgba(12, 18, 30, 0.78);
+    --panel-strong: rgba(12, 18, 30, 0.94);
+    --line: rgba(148, 163, 184, 0.28);
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --safe-b: env(safe-area-inset-bottom, 0px);
+    --safe-t: env(safe-area-inset-top, 0px);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden; background: #0f172a; color: var(--text);
+    font-family: Pretendard, system-ui, -apple-system, sans-serif;
+    touch-action: none; user-select: none; -webkit-user-select: none;
+  }
+  #gl { display: block; width: 100%; height: 100%; cursor: grab; }
+  #gl:active { cursor: grabbing; }
+
+  #labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+  .lbl {
+    position: absolute; transform: translate(-50%, -100%);
+    padding: 3px 7px; border-radius: 7px;
+    background: rgba(12, 18, 30, 0.84);
+    border: 1px solid rgba(148, 163, 184, 0.36);
+    color: #f8fafc; font-size: 11px; line-height: 1.25; font-weight: 600;
+    white-space: nowrap; text-align: center; pointer-events: auto; cursor: pointer;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.45);
+    backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px);
+  }
+  .lbl.hi { background: rgba(185, 28, 28, 0.88); border-color: rgba(254, 202, 202, 0.65); }
+  .lbl.tank { background: rgba(3, 105, 161, 0.90); border-color: rgba(186, 230, 253, 0.72); }
+  .lbl.boiler { background: rgba(194, 65, 12, 0.90); border-color: rgba(254, 215, 170, 0.72); }
+  .lbl.sub { background: rgba(30, 41, 59, 0.76); font-size: 10px; font-weight: 500; }
+
+  .hud-top {
+    position: fixed; top: 0; left: 0; right: 0;
+    padding: calc(10px + var(--safe-t)) 12px 8px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    pointer-events: none;
+  }
+  .title-pill {
+    pointer-events: auto; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 12px; padding: 7px 11px;
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); min-width: 0;
+  }
+  .title-pill h1 { margin: 0; font-size: 14px; font-weight: 700; white-space: nowrap; }
+  .title-pill .pos { margin-top: 2px; font-size: 11px; color: #bae6fd; white-space: nowrap; }
+  .top-btns { display: flex; gap: 6px; pointer-events: auto; flex-shrink: 0; }
+  .btn {
+    min-height: 40px; min-width: 44px; padding: 0 11px;
+    border-radius: 11px; border: 1px solid var(--line);
+    background: var(--panel); color: var(--text);
+    font-size: 12px; font-weight: 600; cursor: pointer;
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  }
+  .btn.on { background: rgba(56, 189, 248, 0.25); border-color: var(--accent); color: #e0f2fe; }
+  .btn:active { transform: scale(0.95); }
+
+  #legend {
+    position: fixed; top: calc(64px + var(--safe-t)); right: 12px;
+    width: min(300px, calc(100vw - 24px));
+    background: var(--panel-strong); border: 1px solid var(--line);
+    border-radius: 14px; padding: 12px 14px;
+    box-shadow: 0 14px 36px rgba(0,0,0,0.55); display: none; z-index: 20;
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  }
+  #legend.open { display: block; }
+  #legend h2 { margin: 0 0 8px; font-size: 13px; }
+  .lg-row { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #cbd5e1; padding: 3px 0; }
+  .sw { width: 14px; height: 14px; border-radius: 4px; flex-shrink: 0; border: 1px solid rgba(255,255,255,0.28); }
+  .lg-note {
+    margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line);
+    font-size: 11px; color: var(--muted); line-height: 1.45;
+  }
+
+  #info {
+    position: fixed; left: 12px; right: 12px; bottom: calc(168px + var(--safe-b));
+    max-width: 440px; margin: 0 auto;
+    background: var(--panel-strong); border: 1px solid var(--line);
+    border-radius: 14px; padding: 11px 14px;
+    box-shadow: 0 14px 36px rgba(0,0,0,0.55); display: none; z-index: 20;
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  }
+  #info.open { display: block; }
+  #info-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  #info-title { font-size: 13px; font-weight: 700; color: #e0f2fe; }
+  #info-close {
+    border: none; background: rgba(148,163,184,0.18); color: #f8fafc;
+    border-radius: 8px; width: 28px; height: 28px; cursor: pointer; font-size: 14px;
+  }
+  #info-body { margin-top: 5px; font-size: 12px; color: #cbd5e1; line-height: 1.45; }
+
+  .hint-bar {
+    position: fixed; left: 50%; top: calc(64px + var(--safe-t));
+    transform: translateX(-50%);
+    background: rgba(15,23,42,0.72); border: 1px solid var(--line);
+    border-radius: 999px; padding: 5px 12px; font-size: 11px; color: #cbd5e1;
+    white-space: nowrap; pointer-events: none; transition: opacity 0.5s;
+  }
+  .hint-bar.hide { opacity: 0; }
+
+  .hud-bot {
+    position: fixed; left: 0; right: 0; bottom: 0;
+    padding: 8px 12px calc(10px + var(--safe-b));
+    display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+  }
+  .bot-row { display: flex; justify-content: space-between; align-items: flex-end; }
+  #joy {
+    position: relative; width: 92px; height: 92px; border-radius: 50%;
+    background: rgba(15, 23, 42, 0.58); border: 1.5px solid rgba(148, 163, 184, 0.42);
+    pointer-events: auto; touch-action: none;
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  }
+  #knob {
+    position: absolute; left: 50%; top: 50%;
+    width: 38px; height: 38px; margin: -19px 0 0 -19px; border-radius: 50%;
+    background: rgba(56, 189, 248, 0.85); border: 2px solid #e0f2fe;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.45); pointer-events: none;
+  }
+  #joy-hint {
+    position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%);
+    font-size: 9px; color: #cbd5e1; pointer-events: none;
+  }
+  .height-col { display: flex; flex-direction: column; gap: 6px; pointer-events: auto; }
+  .h-btn {
+    min-width: 78px; height: 40px; border-radius: 12px;
+    border: 1px solid rgba(56, 189, 248, 0.48); background: rgba(12, 18, 30, 0.78);
+    color: #e0f2fe; font-size: 12px; font-weight: 700; cursor: pointer;
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  }
+  .h-btn.on { background: rgba(56, 189, 248, 0.35); border-color: #bae6fd; }
+  .presets {
+    display: flex; gap: 6px; overflow-x: auto; pointer-events: auto;
+    padding-bottom: 2px; scrollbar-width: none;
+  }
+  .presets::-webkit-scrollbar { display: none; }
+  .p-btn {
+    flex-shrink: 0; min-height: 36px; padding: 0 11px;
+    border-radius: 999px; border: 1px solid var(--line);
+    background: var(--panel); color: #f8fafc; font-size: 12px; font-weight: 600;
+    cursor: pointer; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  }
+  .p-btn.boiler { border-color: rgba(251, 146, 60, 0.65); color: #fed7aa; }
+  .p-btn.tank { border-color: rgba(56, 189, 248, 0.65); color: #bae6fd; }
+  .p-btn:active { background: rgba(56, 189, 248, 0.3); }
+
+  #fallback {
+    position: fixed; inset: 0; background: #0f172a; color: #f8fafc;
+    display: none; align-items: center; justify-content: center; text-align: center;
+    padding: 24px; z-index: 99;
+  }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="labels"></div>
+<div id="fallback"><div>이 브라우저에서 WebGL을 열 수 없습니다.<br>Chrome·Safari 최신 버전에서 다시 열어 주세요.</div></div>
+
+<div class="hud-top">
+  <div class="title-pill">
+    <h1>보일러실 증기·위생배관 3D</h1>
+    <div class="pos" id="pos-text">평면도(1/50) · 높이 1.7m</div>
+  </div>
+  <div class="top-btns">
+    <button class="btn on" id="btn-lbl">라벨</button>
+    <button class="btn" id="btn-lg">범례</button>
+  </div>
+</div>
+
+<div id="legend">
+  <h2>배관·설비 색상 구분 (참고용)</h2>
+  <div class="lg-row"><span class="sw" style="background:#dc2626"></span>증기 / 스팀 헤더(SH-1)·감압변 라인</div>
+  <div class="lg-row"><span class="sw" style="background:#ea580c"></span>응축수 / 환수 / 보일러(SB-1·2)</div>
+  <div class="lg-row"><span class="sw" style="background:#2563eb"></span>급수 / 위생배관 / 펌프열</div>
+  <div class="lg-row"><span class="sw" style="background:#0d9488"></span>열교환기(HE)·급탕 순환 라인</div>
+  <div class="lg-row"><span class="sw" style="background:#b45309"></span>오일 계통(T-1~3, P-11, DOS·BOS)</div>
+  <div class="lg-row"><span class="sw" style="background:#94a3b8"></span>벤트(V) / 배관 플랜지·프레임</div>
+  <div class="lg-row"><span class="sw" style="background:#eab308"></span>주밸브 / 감압변 / 조절변</div>
+  <div class="lg-note">
+    · 원본: 보이라실 확대 증기 및 위생배관 평면도(축척 1/50)<br>
+    · 평면도에는 높이 정보가 없어 장비 높이·배관 층고는 현장 일반 치수로 배치한 참고용 3D입니다.<br>
+    · PC: W·A·S·D/방향키 이동 · 마우스 드래그 회전 · Q/E 위아래
+  </div>
+</div>
+
+<div id="info">
+  <div id="info-head">
+    <div id="info-title"></div>
+    <button id="info-close" aria-label="닫기">×</button>
+  </div>
+  <div id="info-body"></div>
+</div>
+
+<div class="hint-bar" id="hint">드래그: 둘러보기 · 조이스틱/WASD: 이동 · ▲▼/QE: 높이 · 라벨 클릭: 설명</div>
+
+<div class="hud-bot">
+  <div class="bot-row">
+    <div id="joy">
+      <div id="knob"></div>
+      <div id="joy-hint">이동</div>
+    </div>
+    <div class="height-col">
+      <button class="h-btn" id="btn-up">▲ 위로</button>
+      <button class="h-btn" id="btn-down">▼ 아래로</button>
+    </div>
+  </div>
+  <div class="presets">
+    <button class="p-btn" data-p="overview">전체 조감도</button>
+    <button class="p-btn" data-p="center">중앙 통로</button>
+    <button class="p-btn tank" data-p="t4">T-4 탱크 3기</button>
+    <button class="p-btn" data-p="he">열교환기(HE)</button>
+    <button class="p-btn boiler" data-p="boiler">보일러(SB-1·2)</button>
+    <button class="p-btn" data-p="pumps">펌프열(P-1~14)</button>
+    <button class="p-btn boiler" data-p="sh1">SH-1 헤더</button>
+    <button class="p-btn boiler" data-p="prv">감압변</button>
+    <button class="p-btn tank" data-p="oil">오일 계통(T-1~3)</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('gl');
+  const gl = canvas.getContext('webgl', { antialias: true, powerPreference: 'high-performance' })
+          || canvas.getContext('experimental-webgl');
+  if (!gl) {
+    document.getElementById('fallback').style.display = 'flex';
+    return;
+  }
+
+  // ---- Procedural PBR-inspired textures (offline) ----
+  function makeCanvasTex(size, drawFn, repeat=true) {
+    const c = document.createElement('canvas');
+    c.width = size; c.height = size;
+    const ctx = c.getContext('2d');
+    drawFn(ctx, size);
+    const t = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    return t;
+  }
+
+  const texFloor = makeCanvasTex(256, (ctx, S) => {
+    ctx.fillStyle = '#47515f'; ctx.fillRect(0,0,S,S);
+    for (let i=0; i<3200; i++) {
+      const x = Math.random()*S, y = Math.random()*S, v = 60 + Math.random()*36;
+      ctx.fillStyle = `rgba(${v},${v+4},${v+9},0.22)`;
+      ctx.fillRect(x, y, 2, 2);
+    }
+    ctx.strokeStyle = 'rgba(22,27,34,0.55)'; ctx.lineWidth = 3;
+    ctx.strokeRect(1.5, 1.5, S-3, S-3);
+    ctx.strokeStyle = 'rgba(255,255,255,0.06)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(S/2,0); ctx.lineTo(S/2,S); ctx.moveTo(0,S/2); ctx.lineTo(S,S/2); ctx.stroke();
+  });
+
+  const texWall = makeCanvasTex(256, (ctx, S) => {
+    ctx.fillStyle = '#5c6472'; ctx.fillRect(0,0,S,S);
+    for (let i=0; i<2600; i++) {
+      const x = Math.random()*S, y = Math.random()*S, v = 80 + Math.random()*40;
+      ctx.fillStyle = `rgba(${v},${v+2},${v+5},0.18)`;
+      ctx.fillRect(x, y, 3, 2);
+    }
+    ctx.strokeStyle = 'rgba(30,36,44,0.35)'; ctx.lineWidth = 2;
+    ctx.strokeRect(1, 1, S-2, S/2-1); ctx.strokeRect(1, S/2, S-2, S/2-1);
+    ctx.fillStyle = 'rgba(28,33,42,0.45)';
+    [[40,64],[216,64],[40,192],[216,192]].forEach(([x,y]) => {
+      ctx.beginPath(); ctx.arc(x,y,4,0,Math.PI*2); ctx.fill();
+    });
+  });
+
+  const texTank = makeCanvasTex(256, (ctx, S) => {
+    const g = ctx.createLinearGradient(0,0,S,S);
+    g.addColorStop(0,'#cfd8e3'); g.addColorStop(0.5,'#e2e8f0'); g.addColorStop(1,'#b4c0cf');
+    ctx.fillStyle = g; ctx.fillRect(0,0,S,S);
+    const step = 64;
+    for (let x=0; x<S; x+=step) {
+      for (let y=0; y<S; y+=step) {
+        ctx.strokeStyle = 'rgba(51,65,85,0.45)'; ctx.lineWidth = 2.5;
+        ctx.strokeRect(x+1.5, y+1.5, step-3, step-3);
+        ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 1.2;
+        ctx.strokeRect(x+8, y+8, step-16, step-16);
+      }
+    }
+  });
+
+  const texMetal = makeCanvasTex(128, (ctx, S) => {
+    ctx.fillStyle = '#f2f4f7'; ctx.fillRect(0,0,S,S);
+    for (let y=0; y<S; y+=2) {
+      const a = 0.04 + Math.random()*0.07;
+      ctx.fillStyle = Math.random()>0.5 ? `rgba(255,255,255,${a})` : `rgba(100,116,139,${a})`;
+      ctx.fillRect(0, y, S, 1.2);
+    }
+  });
+
+  const vsSrc = `
+    attribute vec3 aPos;
+    attribute vec3 aNorm;
+    attribute vec3 aCol;
+    attribute vec2 aUV;
+    uniform mat4 uVP;
+    varying vec3 vWPos;
+    varying vec3 vNorm;
+    varying vec3 vCol;
+    varying vec2 vUV;
+    void main() {
+      vWPos = aPos;
+      vNorm = aNorm;
+      vCol = aCol;
+      vUV = aUV;
+      gl_Position = uVP * vec4(aPos, 1.0);
+    }
+  `;
+  const fsSrc = `
+    precision mediump float;
+    uniform sampler2D uTex;
+    uniform vec3 uCamPos;
+    uniform float uShininess;
+    uniform float uSpecStr;
+    varying vec3 vWPos;
+    varying vec3 vNorm;
+    varying vec3 vCol;
+    varying vec2 vUV;
+    void main() {
+      vec3 texCol = texture2D(uTex, vUV).rgb;
+      vec3 base = vCol * texCol;
+      vec3 N = normalize(vNorm);
+      vec3 V = normalize(uCamPos - vWPos);
+      vec3 L1 = normalize(vec3(0.42, -0.52, 0.74));
+      vec3 L2 = normalize(vec3(-0.55, 0.42, 0.62));
+      float d1 = max(dot(N, L1), 0.0);
+      float d2 = max(dot(N, L2), 0.0);
+      float hemi = 0.5 + 0.5 * N.z;
+      vec3 ambient = mix(vec3(0.24, 0.27, 0.32), vec3(0.54, 0.59, 0.66), hemi);
+      vec3 H1 = normalize(L1 + V);
+      float spec = pow(max(dot(N, H1), 0.0), uShininess) * uSpecStr;
+      float fres = pow(1.0 - max(dot(N, V), 0.0), 3.0) * uSpecStr * 0.32;
+      float ao = mix(0.84, 1.0, smoothstep(0.0, 0.6, vWPos.z));
+      vec3 lit = base * (ambient + d1 * vec3(0.72, 0.70, 0.66) + d2 * vec3(0.28, 0.34, 0.44)) * ao
+               + vec3(spec + fres);
+      float dist = length(uCamPos - vWPos);
+      vec3 fogCol = vec3(0.11, 0.15, 0.22);
+      float fog = smoothstep(22.0, 82.0, dist);
+      gl_FragColor = vec4(mix(lit, fogCol, fog * 0.55), 1.0);
+    }
+  `;
+
+  function compile(type, src) {
+    const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s));
+    return s;
+  }
+  const prog = gl.createProgram();
+  gl.attachShader(prog, compile(gl.VERTEX_SHADER, vsSrc));
+  gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, fsSrc));
+  gl.linkProgram(prog);
+  gl.useProgram(prog);
+
+  const aPos = gl.getAttribLocation(prog, 'aPos');
+  const aNorm = gl.getAttribLocation(prog, 'aNorm');
+  const aCol = gl.getAttribLocation(prog, 'aCol');
+  const aUV = gl.getAttribLocation(prog, 'aUV');
+  const uVP = gl.getUniformLocation(prog, 'uVP');
+  const uCamPos = gl.getUniformLocation(prog, 'uCamPos');
+  const uTex = gl.getUniformLocation(prog, 'uTex');
+  const uShininess = gl.getUniformLocation(prog, 'uShininess');
+  const uSpecStr = gl.getUniformLocation(prog, 'uSpecStr');
+
+  function mkBatch(tex, shininess, specStr) {
+    return { tex, shininess, specStr, pos:[], norm:[], col:[], uv:[] };
+  }
+  const B = {
+    floor: mkBatch(texFloor, 18, 0.10),
+    wall:  mkBatch(texWall,  12, 0.04),
+    tank:  mkBatch(texTank,  42, 0.42),
+    pipe:  mkBatch(texMetal, 48, 0.48),
+    emiss: mkBatch(texMetal, 8,  0.05),
+  };
+
+  function vnorm(v) { const l=Math.hypot(v[0],v[1],v[2])||1; return [v[0]/l,v[1]/l,v[2]/l]; }
+  function cross(a,b) { return [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]]; }
+
+  function pushTri(b, p0,p1,p2, n0,n1,n2, col, uv0,uv1,uv2) {
+    b.pos.push(p0[0],p0[1],p0[2], p1[0],p1[1],p1[2], p2[0],p2[1],p2[2]);
+    b.norm.push(n0[0],n0[1],n0[2], n1[0],n1[1],n1[2], n2[0],n2[1],n2[2]);
+    b.col.push(col[0],col[1],col[2], col[0],col[1],col[2], col[0],col[1],col[2]);
+    b.uv.push(uv0[0],uv0[1], uv1[0],uv1[1], uv2[0],uv2[1]);
+  }
+  function pushQuad(b, a,b1,c,d, col, us=1, vs=1) {
+    const ux=b1[0]-a[0], uy=b1[1]-a[1], uz=b1[2]-a[2];
+    const vx=d[0]-a[0], vy=d[1]-a[1], vz=d[2]-a[2];
+    const nl = Math.hypot(uy*vz-uz*vy, uz*vx-ux*vz, ux*vy-uy*vx) || 1;
+    const n = [(uy*vz-uz*vy)/nl, (uz*vx-ux*vz)/nl, (ux*vy-uy*vx)/nl];
+    pushTri(b, a,b1,c, n,n,n, col, [0,0],[us,0],[us,vs]);
+    pushTri(b, a,c,d, n,n,n, col, [0,0],[us,vs],[0,vs]);
+  }
+  function addBox(b, cx,cy,cz, sx,sy,sz, col, uvScale=0.5) {
+    const hx=sx/2, hy=sy/2, hz=sz/2;
+    const p = [
+      [cx-hx,cy-hy,cz-hz],[cx+hx,cy-hy,cz-hz],[cx+hx,cy+hy,cz-hz],[cx-hx,cy+hy,cz-hz],
+      [cx-hx,cy-hy,cz+hz],[cx+hx,cy-hy,cz+hz],[cx+hx,cy+hy,cz+hz],[cx-hx,cy+hy,cz+hz],
+    ];
+    pushQuad(b, p[4],p[5],p[6],p[7], col, sx*uvScale, sy*uvScale);
+    pushQuad(b, p[3],p[2],p[1],p[0], col, sx*uvScale, sy*uvScale);
+    pushQuad(b, p[0],p[1],p[5],p[4], col, sx*uvScale, sz*uvScale);
+    pushQuad(b, p[2],p[3],p[7],p[6], col, sx*uvScale, sz*uvScale);
+    pushQuad(b, p[1],p[2],p[6],p[5], col, sy*uvScale, sz*uvScale);
+    pushQuad(b, p[3],p[0],p[4],p[7], col, sy*uvScale, sz*uvScale);
+  }
+  function addCyl(b, p0,p1, r, col, segs=14) {
+    const vx=p1[0]-p0[0], vy=p1[1]-p0[1], vz=p1[2]-p0[2];
+    const len = Math.hypot(vx,vy,vz);
+    if (len < 1e-5) return;
+    const u = [vx/len, vy/len, vz/len];
+    const ref = Math.abs(u[2])<0.9 ? [0,0,1] : [0,1,0];
+    const n1 = vnorm(cross(u,ref));
+    const n2 = cross(u,n1);
+    for (let i=0; i<segs; i++) {
+      const a0 = i*2*Math.PI/segs, a1 = (i+1)*2*Math.PI/segs;
+      const d0 = [Math.cos(a0)*n1[0]+Math.sin(a0)*n2[0], Math.cos(a0)*n1[1]+Math.sin(a0)*n2[1], Math.cos(a0)*n1[2]+Math.sin(a0)*n2[2]];
+      const d1 = [Math.cos(a1)*n1[0]+Math.sin(a1)*n2[0], Math.cos(a1)*n1[1]+Math.sin(a1)*n2[1], Math.cos(a1)*n1[2]+Math.sin(a1)*n2[2]];
+      const q0=[p0[0]+d0[0]*r,p0[1]+d0[1]*r,p0[2]+d0[2]*r];
+      const q1=[p0[0]+d1[0]*r,p0[1]+d1[1]*r,p0[2]+d1[2]*r];
+      const q2=[p1[0]+d1[0]*r,p1[1]+d1[1]*r,p1[2]+d1[2]*r];
+      const q3=[p1[0]+d0[0]*r,p1[1]+d0[1]*r,p1[2]+d0[2]*r];
+      const u0=i/segs, u1=(i+1)/segs;
+      pushTri(b, q0,q1,q2, d0,d1,d1, col, [u0,0],[u1,0],[u1,len]);
+      pushTri(b, q0,q2,q3, d0,d1,d0, col, [u0,0],[u1,len],[u0,len]);
+      const mn=[-u[0],-u[1],-u[2]];
+      pushTri(b, p0,q1,q0, mn,mn,mn, col, [0.5,0.5],[0.5,0.5],[0.5,0.5]);
+      pushTri(b, p1,q3,q2, u,u,u, col, [0.5,0.5],[0.5,0.5],[0.5,0.5]);
+    }
+  }
+  function addPolyline(b, pts, r, col, segs=10) {
+    for (let i=0; i<pts.length-1; i++) {
+      addCyl(b, pts[i], pts[i+1], r, col, segs);
+    }
+  }
+
+  // ---- Palette ----
+  const C = {
+    steam:   [0.86, 0.22, 0.18],
+    cond:    [0.90, 0.44, 0.12],
+    water:   [0.14, 0.44, 0.86],
+    hot:     [0.06, 0.62, 0.60],
+    oil:     [0.72, 0.42, 0.08],
+    vent:    [0.62, 0.67, 0.74],
+    boiler:  [0.80, 0.34, 0.14],
+    boilerD: [0.24, 0.28, 0.34],
+    tank:    [0.82, 0.86, 0.91],
+    tankOil: [0.58, 0.63, 0.68],
+    pump:    [0.16, 0.38, 0.72],
+    motor:   [0.20, 0.24, 0.30],
+    valve:   [0.92, 0.74, 0.14],
+    wheel:   [0.78, 0.16, 0.14],
+    flange:  [0.48, 0.53, 0.60],
+    gauge:   [0.96, 0.97, 0.99],
+    pad:     [0.52, 0.56, 0.62],
+    floor:   [0.84, 0.87, 0.90],
+    wall:    [0.86, 0.88, 0.92],
+    beam:    [0.46, 0.50, 0.56],
+    light:   [0.98, 0.99, 1.00],
+  };
+
+  function radM(dn) {
+    const m = {20:0.03,25:0.038,40:0.05,50:0.062,65:0.075,80:0.088,100:0.108,125:0.132,150:0.155,200:0.195};
+    return m[dn] || 0.06;
+  }
+  function addValve(pos, axis, dn, wheelCol=C.wheel) {
+    const r = radM(dn), d = vnorm(axis);
+    addCyl(B.pipe, [pos[0]-d[0]*r*1.6,pos[1]-d[1]*r*1.6,pos[2]-d[2]*r*1.6],
+                   [pos[0]+d[0]*r*1.6,pos[1]+d[1]*r*1.6,pos[2]+d[2]*r*1.6], r*1.42, C.valve, 10);
+    const stemDir = Math.abs(d[2]) > 0.8 ? [0,-1,0] : [0,0,1];
+    const top = [pos[0]+stemDir[0]*r*2.4, pos[1]+stemDir[1]*r*2.4, pos[2]+stemDir[2]*r*2.4];
+    addCyl(B.pipe, pos, top, Math.max(r*0.26,0.018), C.valve, 8);
+    addCyl(B.pipe, [top[0]-stemDir[0]*r*0.18,top[1]-stemDir[1]*r*0.18,top[2]-stemDir[2]*r*0.18],
+                   [top[0]+stemDir[0]*r*0.18,top[1]+stemDir[1]*r*0.18,top[2]+stemDir[2]*r*0.18], r*1.32, wheelCol, 12);
+  }
+  function addGauge(pos) {
+    const top = [pos[0], pos[1], pos[2]+0.28];
+    addCyl(B.pipe, pos, top, 0.02, C.gauge, 8);
+    addCyl(B.pipe, [top[0], top[1]-0.03, top[2]], [top[0], top[1]+0.03, top[2]], 0.065, C.gauge, 10);
+  }
+
+  // ---- Room Structure (28m x 20m x 5.2m) ----
+  const RX0 = 0, RX1 = 26, RY0 = -1.2, RY1 = 18.2, H = 5.2;
+  addBox(B.floor, (RX0+RX1)/2, (RY0+RY1)/2, -0.1, RX1-RX0+1, RY1-RY0+1, 0.2, C.floor, 0.45);
+  // Walls (keep front/south slightly low on right or open for overview)
+  addBox(B.wall, (RX0+RX1)/2, RY1+0.15, H/2, RX1-RX0+1, 0.3, H, C.wall, 0.25); // North wall
+  addBox(B.wall, RX0-0.15, (RY0+RY1)/2, H/2, 0.3, RY1-RY0+1, H, C.wall, 0.25); // West wall
+  addBox(B.wall, RX1+0.15, (RY0+RY1)/2, H/2, 0.3, RY1-RY0+1, H, C.wall, 0.25); // East wall
+  // South wall low curb so overview looks right in
+  addBox(B.wall, (RX0+RX1)/2, RY0-0.15, 0.45, RX1-RX0+1, 0.3, 0.9, C.wall, 0.25);
+
+  // Structural columns & ceiling beams + LED light strips
+  for (let x=4; x<=22; x+=6) {
+    addBox(B.floor, x, (RY0+RY1)/2, H-0.18, 0.28, RY1-RY0, 0.32, C.beam, 0.3);
+    addBox(B.floor, x, RY1-0.25, H/2, 0.42, 0.42, H, C.beam, 0.3);
+    addBox(B.emiss, x, 5.0, H-0.36, 0.14, 3.0, 0.05, C.light, 1);
+    addBox(B.emiss, x, 12.5, H-0.36, 0.14, 3.0, 0.05, C.light, 1);
+  }
+  // Open pipe rack steel beams
+  for (const y of [6.5, 11.5, 15.2]) {
+    addBox(B.pipe, 19.6, y, 3.55, 1.4, 0.08, 0.08, C.beam, 1);
+    addCyl(B.pipe, [18.95, y, 0], [18.95, y, 3.55], 0.045, C.beam, 8);
+    addCyl(B.pipe, [20.25, y, 0], [20.25, y, 3.55], 0.045, C.beam, 8);
+  }
+
+  // ---- Left Tank (수위조절변 측 사각탱크) ----
+  addBox(B.floor, 2.3, 12.4, 0.1, 2.8, 5.2, 0.2, C.pad, 0.5);
+  addBox(B.tank, 2.3, 12.4, 1.55, 2.4, 4.8, 2.7, C.tank, 0.4);
+  addValve([3.65, 10.6, 1.1], [1,0,0], 50);
+
+  // ---- T-4 Cylindrical Tanks x3 (좌상단) ----
+  const t4xs = [5.8, 8.2, 10.6];
+  addBox(B.floor, 8.2, 13.8, 0.12, 7.6, 2.6, 0.24, C.pad, 0.5);
+  t4xs.forEach((tx, idx) => {
+    addCyl(B.tank, [tx, 13.8, 0.24], [tx, 13.8, 2.85], 0.92, C.tank, 20);
+    // dome cap
+    addCyl(B.tank, [tx, 13.8, 2.85], [tx, 13.8, 3.12], 0.72, C.tank, 20);
+    // top 150 header drops
+    addCyl(B.pipe, [tx, 13.8, 3.12], [tx, 13.8, 3.55], radM(150), C.steam, 12);
+    addValve([tx, 13.8, 3.32], [0,0,1], 150);
+    // front 50 F.T.A / motorized valve line
+    addPolyline(B.pipe, [[tx, 12.88, 1.3], [tx, 12.0, 1.3], [tx, 12.0, 0.95]], radM(50), C.cond, 10);
+    addValve([tx, 12.2, 1.3], [0,1,0], 50, [0.95, 0.3, 0.2]);
+  });
+  // Connecting 150Ø top manifold & 100Ø side manifold for T-4
+  addCyl(B.pipe, [4.6, 13.8, 3.55], [11.8, 13.8, 3.55], radM(150), C.steam, 12);
+  addCyl(B.pipe, [4.6, 12.0, 0.95], [11.8, 12.0, 0.95], radM(50), C.cond, 10);
+  // 100Ø header to boilers
+  addPolyline(B.pipe, [[11.8, 13.8, 3.55], [11.8, 15.2, 3.55], [17.4, 15.2, 3.55]], radM(100), C.water, 10);
+
+  // ---- Heat Exchangers: HE-3, HE-1, HE-2, HE-2 (중앙) ----
+  const heSpecs = [
+    { name:'HE-3', x:5.8 },
+    { name:'HE-1', x:7.6 },
+    { name:'HE-2', x:9.4 },
+    { name:'HE-2', x:11.2 },
+  ];
+  addBox(B.floor, 8.5, 8.9, 0.1, 7.6, 3.0, 0.2, C.pad, 0.5);
+  heSpecs.forEach((h) => {
+    // horizontal shell-and-tube body
+    addCyl(B.tank, [h.x, 7.75, 1.05], [h.x, 10.05, 1.05], 0.42, C.hot, 18);
+    // cradles
+    addBox(B.pipe, h.x, 8.1, 0.52, 0.72, 0.16, 0.64, C.boilerD, 1);
+    addBox(B.pipe, h.x, 9.7, 0.52, 0.72, 0.16, 0.64, C.boilerD, 1);
+    // flanges
+    addCyl(B.pipe, [h.x, 7.70, 1.05], [h.x, 7.78, 1.05], 0.48, C.flange, 16);
+    addCyl(B.pipe, [h.x, 10.02, 1.05], [h.x, 10.10, 1.05], 0.48, C.flange, 16);
+    // upper connection to 125Ø header
+    addPolyline(B.pipe, [[h.x, 9.8, 1.45], [h.x, 9.8, 2.55], [h.x, 10.8, 2.55]], radM(65), C.steam, 10);
+    addValve([h.x, 9.8, 2.0], [0,0,1], 65);
+    // lower connection to 200Ø header
+    addPolyline(B.pipe, [[h.x, 7.9, 1.45], [h.x, 7.9, 2.15], [h.x, 6.7, 2.15]], radM(100), C.hot, 10);
+    addValve([h.x, 7.25, 2.15], [0,1,0], 100);
+  });
+  // HE headers (125Ø upper, 200Ø lower)
+  addCyl(B.pipe, [4.8, 10.8, 2.55], [12.4, 10.8, 2.55], radM(125), C.steam, 12);
+  addCyl(B.pipe, [4.8, 6.7, 2.15], [12.4, 6.7, 2.15], radM(200), C.hot, 14);
+  // Connect 200Ø header toward SH-1
+  addPolyline(B.pipe, [[12.4, 6.7, 2.15], [16.8, 6.7, 2.15], [16.8, 4.7, 2.15]], radM(200), C.hot, 12);
+
+  // ---- Boilers: SB-2 & SB-1 (중앙 우측) ----
+  const boilers = [
+    { name:'SB-2', x:13.8, y:10.8, sx:2.2, sy:4.4, sz:2.55 },
+    { name:'SB-1', x:17.2, y:11.0, sx:2.2, sy:4.8, sz:2.65 },
+  ];
+  boilers.forEach((b) => {
+    addBox(B.floor, b.x, b.y, 0.14, b.sx+0.6, b.sy+0.6, 0.28, C.pad, 0.5);
+    // Main boiler shell
+    addBox(B.tank, b.x, b.y, 0.28 + b.sz/2, b.sx, b.sy, b.sz, C.boiler, 0.35);
+    // Dark front burner plate & burner gun
+    addBox(B.pipe, b.x, b.y - b.sy/2 - 0.12, 1.35, 1.3, 0.26, 1.3, C.boilerD, 0.5);
+    addCyl(B.pipe, [b.x, b.y - b.sy/2 - 0.25, 1.15], [b.x, b.y - b.sy/2 - 0.95, 1.15], 0.26, C.boilerD, 14);
+    // Top steam dome & safety valve
+    addCyl(B.pipe, [b.x, b.y, 0.28 + b.sz], [b.x, b.y, 0.28 + b.sz + 0.85], 0.28, C.vent, 14);
+    // Flue stack rising to ceiling
+    addCyl(B.pipe, [b.x, b.y + b.sy/2 - 0.6, 0.28 + b.sz], [b.x, b.y + b.sy/2 - 0.6, H], 0.32, C.vent, 14);
+    // Front 50 softener / water meter line
+    addPolyline(B.pipe, [[b.x-0.65, b.y-b.sy/2-0.5, 0.7], [b.x-0.65, b.y-b.sy/2-0.5, 2.2]], radM(50), C.water, 10);
+    addValve([b.x-0.65, b.y-b.sy/2-0.5, 1.4], [0,0,1], 50);
+  });
+
+  // ---- P-12 (상단 배수/이송 펌프 2대) ----
+  addBox(B.floor, 15.2, 16.4, 0.1, 2.2, 1.2, 0.2, C.pad, 0.5);
+  [14.7, 15.7].forEach(px => {
+    addCyl(B.pipe, [px, 16.4, 0.2], [px, 16.4, 0.75], 0.22, C.motor, 12);
+    addCyl(B.pipe, [px, 16.4, 0.75], [px, 16.4, 1.6], radM(65), C.water, 10);
+  });
+  addPolyline(B.pipe, [[14.7, 16.4, 1.6], [15.7, 16.4, 1.6], [15.7, 18.0, 1.6]], radM(65), C.water, 10);
+
+  // ---- Bottom Pump Row (P-10, P-14, P-9, P-4x2, P-2, P-6x2, P-3x2, P-1, P-5x2) ----
+  addBox(B.floor, 10.2, 4.1, 0.12, 13.0, 2.0, 0.24, C.pad, 0.5);
+  const pumps = [
+    { name:'P-10', x:4.2 },
+    { name:'P-14', x:5.0 },
+    { name:'P-9',  x:5.8 },
+    { name:'P-9',  x:6.6 },
+    { name:'P-9',  x:7.4 },
+    { name:'P-4(3동)', x:8.5 },
+    { name:'P-4(2동)', x:9.3 },
+    { name:'P-2(1동)', x:10.1 },
+    { name:'P-6(4동)', x:10.9 },
+    { name:'P-6(예비)', x:11.7 },
+    { name:'P-3(2동)', x:12.6 },
+    { name:'P-3(3동)', x:13.4 },
+    { name:'P-1(1동)', x:14.2 },
+    { name:'P-5(4동)', x:15.0 },
+    { name:'P-5(예비)', x:15.8 },
+  ];
+  pumps.forEach((p, idx) => {
+    // baseplate
+    addBox(B.pipe, p.x, 4.1, 0.30, 0.46, 0.96, 0.12, C.boilerD, 1);
+    // motor (south side)
+    addCyl(B.pipe, [p.x, 3.80, 0.56], [p.x, 4.18, 0.56], 0.18, C.motor, 12);
+    // pump casing (north side)
+    addCyl(B.pipe, [p.x, 4.22, 0.56], [p.x, 4.52, 0.56], 0.20, C.pump, 12);
+    // suction from south header (y=3.15)
+    addPolyline(B.pipe, [[p.x, 3.15, 0.56], [p.x, 3.80, 0.56]], radM(65), C.water, 8);
+    // discharge riser up to manifold (y=4.8, z=1.55)
+    addPolyline(B.pipe, [[p.x, 4.38, 0.74], [p.x, 4.38, 1.55], [p.x, 4.85, 1.55]], radM(65), C.water, 8);
+    addValve([p.x, 4.38, 1.15], [0,0,1], 65);
+  });
+  // Long suction (150Ø) & discharge (150Ø) headers along pump row
+  addCyl(B.pipe, [3.8, 3.15, 0.56], [16.3, 3.15, 0.56], radM(150), C.water, 12);
+  addCyl(B.pipe, [3.8, 4.85, 1.55], [16.8, 4.85, 1.55], radM(150), C.water, 12);
+
+  // ---- SH-1 Steam Header (우측 하단 스팀헤더) ----
+  addCyl(B.pipe, [16.6, 4.7, 2.25], [19.4, 4.7, 2.25], 0.26, C.steam, 16);
+  addCyl(B.pipe, [16.52, 4.7, 2.25], [16.6, 4.7, 2.25], 0.31, C.flange, 16);
+  addCyl(B.pipe, [19.4, 4.7, 2.25], [19.48, 4.7, 2.25], 0.31, C.flange, 16);
+  // Branches off SH-1 (80, 80, 200, 150, 100, 200, 65)
+  [16.85, 17.2, 17.55, 17.95, 18.35, 18.75, 19.15].forEach((bx, i) => {
+    const dns = [80, 80, 200, 150, 100, 200, 65];
+    addPolyline(B.pipe, [[bx, 4.7, 2.45], [bx, 4.7, 3.15], [bx, 3.6, 3.15]], radM(dns[i]), C.steam, 10);
+    addValve([bx, 4.7, 2.82], [0,0,1], dns[i]);
+  });
+
+  // ---- Overhead Pipe Rack (DOS, BOS, V, 100/80/65/40) ----
+  const rackXs = [19.1, 19.35, 19.6, 19.85, 20.1];
+  const rackCols = [C.oil, C.oil, C.vent, C.steam, C.steam];
+  rackXs.forEach((rx, i) => {
+    addPolyline(B.pipe, [[rx, 1.5, 3.68], [rx, 14.5, 3.68], [17.4, 14.5, 3.68]], i<2?radM(65):radM(80), rackCols[i], 10);
+  });
+
+  // ---- PRV Stations (감압변 2개소: 7→2kg/cm², 100mm 25F) ----
+  [6.6, 9.6].forEach((py) => {
+    addCyl(B.pipe, [20.5, py-0.8, 2.1], [20.5, py+0.8, 2.1], radM(100), C.steam, 12);
+    addValve([20.5, py, 2.1], [0,1,0], 100, C.wheel);
+    // Bypass loop
+    addPolyline(B.pipe, [[20.5, py-0.65, 2.1], [21.1, py-0.65, 2.1], [21.1, py+0.65, 2.1], [20.5, py+0.65, 2.1]], radM(50), C.steam, 8);
+    addGauge([20.5, py-0.38, 2.1]);
+    addGauge([20.5, py+0.38, 2.1]);
+  });
+
+  // ---- Oil System (우하단: P-11, 오일휠타x2, T-3, T-1, T-2) ----
+  // P-11 & Oil filters
+  addBox(B.floor, 18.2, 2.6, 0.1, 1.6, 1.2, 0.2, C.pad, 0.5);
+  addCyl(B.pipe, [17.85, 2.6, 0.2], [17.85, 2.6, 0.85], 0.22, C.oil, 12);
+  addCyl(B.pipe, [18.55, 2.6, 0.2], [18.55, 2.6, 0.85], 0.22, C.oil, 12);
+  addCyl(B.pipe, [19.2, 2.2, 0.2], [19.2, 2.2, 0.95], 0.16, C.valve, 10);
+  addCyl(B.pipe, [19.6, 2.2, 0.2], [19.6, 2.2, 0.95], 0.16, C.valve, 10);
+  // T-3 horizontal service tank (발전실 발전기에 연결)
+  addCyl(B.tank, [21.4, 2.8, 1.55], [24.2, 2.8, 1.55], 0.62, C.tankOil, 20);
+  addBox(B.pipe, 21.8, 2.8, 0.68, 0.25, 0.88, 1.36, C.boilerD, 1);
+  addBox(B.pipe, 23.8, 2.8, 0.68, 0.25, 0.88, 1.36, C.boilerD, 1);
+  addPolyline(B.pipe, [[24.2, 2.8, 1.55], [25.6, 2.8, 1.55], [25.6, 2.8, 2.8]], radM(40), C.oil, 8);
+  // T-1 large cylindrical oil tank
+  addCyl(B.tank, [20.4, 0.3, 0.0], [20.4, 0.3, 2.75], 1.75, C.tankOil, 24);
+  // T-2 vertical tank
+  addCyl(B.tank, [24.0, 0.5, 0.0], [24.0, 0.5, 2.45], 0.85, C.tankOil, 20);
+  // Oil transfer lines connecting T-1, T-2, T-3, P-11
+  addPolyline(B.pipe, [[20.4, 0.3, 2.75], [20.4, 2.0, 2.75], [18.2, 2.0, 2.75], [18.2, 2.6, 0.85]], radM(50), C.oil, 8);
+  addPolyline(B.pipe, [[24.0, 0.5, 2.45], [24.0, 2.8, 2.45], [24.0, 2.8, 2.15]], radM(40), C.oil, 8);
+
+  // ---- Upload Batches to GPU ----
+  const gpuBatches = Object.values(B).map(b => {
+    const mk = (arr) => {
+      const buf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW);
+      return buf;
+    };
+    return {
+      tex: b.tex, shininess: b.shininess, specStr: b.specStr,
+      count: b.pos.length / 3,
+      pos: mk(b.pos), norm: mk(b.norm), col: mk(b.col), uv: mk(b.uv),
+    };
+  });
+
+  // ---- 3D Labels ----
+  const labelData = [
+    { pos:[2.3, 12.4, 3.1], text:'수위조절변\n(급수 탱크)', tank:true,
+      desc:'좌측 사각 탱크와 수위조절변 구간입니다.' },
+    { pos:[8.2, 13.8, 3.45], text:'T-4 탱크 ×3\n50 F.T.A · 전동변×3', tank:true,
+      desc:'상부 150Ø 헤더와 하부 50Ø 전동변·F.T.A×3이 연결된 원통형 탱크 3기입니다.' },
+    { pos:[8.5, 8.9, 2.25], text:'HE-3 · HE-1 · HE-2×2\n열교환기 4기', hi:false, tank:false,
+      desc:'상부 125Ø·하부 200Ø 헤더와 연결된 열교환기 4기입니다. HE-1에 조절변 메모가 있습니다.' },
+    { pos:[13.8, 10.8, 3.25], text:'SB-2 보일러\n연화기·수량계', boiler:true,
+      desc:'좌측 보일러(SB-2). 50 수량계와 연화기 라인이 연결됩니다.' },
+    { pos:[17.2, 11.0, 3.35], text:'SB-1 보일러', boiler:true,
+      desc:'우측 보일러(SB-1). 증기 및 연도 배관이 상부로 이어집니다.' },
+    { pos:[15.2, 16.4, 1.85], text:'P-12 펌프', sub:true,
+      desc:'상단 P-12 펌프 2대(진출 배수로 연결).' },
+    { pos:[6.6, 4.1, 1.9], text:'P-10·14·P-9\n(150Ø 푸트밸브)', sub:true,
+      desc:'하단 좌측 펌프열(P-10, P-14, P-9). 150Ø 푸트밸브와 흡입 헤더가 있습니다.' },
+    { pos:[10.1, 4.1, 1.95], text:'P-4(3·2동) · P-2(1동) · P-6(4동·예비)\n고층 펌프열', sub:false,
+      desc:'각 동 고층용 급수 펌프열입니다(P-4×2, P-2, P-6×2).' },
+    { pos:[14.2, 4.1, 1.95], text:'P-3(2·3동) · P-1(1동) · P-5(4동·예비)\n저층 펌프열', sub:false,
+      desc:'각 동 저층용 급수 펌프열입니다(P-3×2, P-1, P-5×2).' },
+    { pos:[18.0, 4.7, 2.9], text:'SH-1 스팀헤더\n80·80·200·150·100·200·65', hi:true,
+      desc:'우측 하단 스팀헤더(SH-1)입니다. 7개 관경 분기 라인이 연결됩니다.' },
+    { pos:[20.6, 6.6, 2.65], text:'감압변 1\n7→2kg/cm² · 100mm', hi:true,
+      desc:'7kg/cm² → 2kg/cm² 감압변(Valve Body 100mm, 25F, 안전변 및 압력계 구비).' },
+    { pos:[20.6, 9.6, 2.65], text:'감압변 2\n7→2kg/cm² · 100mm', hi:true,
+      desc:'두 번째 감압변 구간입니다.' },
+    { pos:[18.5, 2.6, 1.4], text:'P-11\n오일휠타×2', sub:true,
+      desc:'오일 이송 펌프(P-11) 및 22Ø 오일휠타 2기 구간입니다.' },
+    { pos:[22.8, 2.8, 2.45], text:'T-3 서비스탱크\n발전실 발전기 연결', tank:true,
+      desc:'발전실 발전기로 이어지는 수평 서비스탱크(T-3)와 유수분리기 라인입니다.' },
+    { pos:[20.4, 0.3, 3.05], text:'T-1 오일탱크', tank:true,
+      desc:'우하단 대형 오일탱크(T-1). 빨간 3WAY VALVE 메모가 있습니다.' },
+    { pos:[24.0, 0.5, 2.75], text:'T-2 탱크', tank:true,
+      desc:'우하단 원통 탱크(T-2).' },
+  ];
+  const labelsEl = document.getElementById('labels');
+  const labelNodes = labelData.map(d => {
+    const el = document.createElement('div');
+    el.className = 'lbl' + (d.hi?' hi':'') + (d.tank?' tank':'') + (d.boiler?' boiler':'') + (d.sub?' sub':'');
+    el.textContent = d.text;
+    el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      document.getElementById('info-title').textContent = d.text.replace(/\n/g,' · ');
+      document.getElementById('info-body').textContent = d.desc;
+      document.getElementById('info').classList.add('open');
+    });
+    labelsEl.appendChild(el);
+    return { el, ...d };
+  });
+
+  // ---- Camera & Presets ----
+  const cam = { x: 12.8, y: -11.5, z: 12.5, yaw: 1.57, pitch: -0.58 };
+  const PRESETS = {
+    overview: { x: 12.8, y: -11.5, z: 12.5, yaw: 1.57, pitch: -0.58 },
+    center:   { x: 11.8, y: 6.2,   z: 1.75, yaw: 1.57, pitch: -0.05 },
+    t4:       { x: 8.2,  y: 10.6,  z: 1.85, yaw: 1.57, pitch: -0.06 },
+    he:       { x: 8.5,  y: 5.5,   z: 1.75, yaw: 1.57, pitch: -0.08 },
+    boiler:   { x: 15.6, y: 5.8,   z: 1.85, yaw: 1.57, pitch: -0.02 },
+    pumps:    { x: 10.2, y: 1.1,   z: 1.65, yaw: 1.57, pitch: -0.14 },
+    sh1:      { x: 17.8, y: 1.2,   z: 1.95, yaw: 1.55, pitch: 0.08 },
+    prv:      { x: 23.0, y: 6.8,   z: 2.15, yaw: 3.10, pitch: -0.05 },
+    oil:      { x: 22.0, y: -3.2,  z: 2.35, yaw: 1.57, pitch: -0.22 },
+  };
+  let targetPreset = null;
+  document.querySelectorAll('.p-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const p = PRESETS[btn.dataset.p];
+      if (p) targetPreset = { ...p };
+    });
+  });
+
+  const vert = { dir: 0 };
+  function bindHold(btn, dir) {
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      vert.dir = dir; targetPreset = null; btn.classList.add('on');
+      btn.setPointerCapture(e.pointerId);
+    });
+    const end = () => { if (vert.dir===dir) { vert.dir=0; btn.classList.remove('on'); } };
+    btn.addEventListener('pointerup', end); btn.addEventListener('pointercancel', end); btn.addEventListener('lostpointercapture', end);
+  }
+  bindHold(document.getElementById('btn-up'), 1);
+  bindHold(document.getElementById('btn-down'), -1);
+
+  let showLabels = true;
+  document.getElementById('btn-lbl').addEventListener('click', (e) => {
+    showLabels = !showLabels; e.currentTarget.classList.toggle('on', showLabels);
+    labelsEl.style.display = showLabels ? 'block' : 'none';
+  });
+  const legendEl = document.getElementById('legend');
+  document.getElementById('btn-lg').addEventListener('click', (e) => {
+    const o = legendEl.classList.toggle('open'); e.currentTarget.classList.toggle('on', o);
+  });
+  document.getElementById('info-close').addEventListener('click', () => document.getElementById('info').classList.remove('open'));
+  const hintEl = document.getElementById('hint');
+  setTimeout(() => hintEl.classList.add('hide'), 5500);
+
+  let lookId = null, lastX = 0, lastY = 0;
+  canvas.addEventListener('pointerdown', (e) => {
+    lookId = e.pointerId; lastX = e.clientX; lastY = e.clientY;
+    targetPreset = null; hintEl.classList.add('hide'); canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== lookId) return;
+    cam.yaw -= (e.clientX - lastX) * 0.0045;
+    cam.pitch = Math.max(-1.35, Math.min(1.15, cam.pitch - (e.clientY - lastY) * 0.0045));
+    lastX = e.clientX; lastY = e.clientY;
+  });
+  const endLook = (e) => { if (e.pointerId===lookId) lookId=null; };
+  canvas.addEventListener('pointerup', endLook); canvas.addEventListener('pointercancel', endLook);
+
+  const joy = document.getElementById('joy'), knob = document.getElementById('knob');
+  let joyId = null, jx = 0, jy = 0;
+  function updateJoy(cx, cy) {
+    const r = joy.getBoundingClientRect();
+    let dx = cx-(r.left+r.width/2), dy = cy-(r.top+r.height/2);
+    const d = Math.hypot(dx,dy), maxR = 35;
+    if (d>maxR) { dx=dx/d*maxR; dy=dy/d*maxR; }
+    jx = dx/maxR; jy = -dy/maxR; knob.style.transform = `translate(${dx}px,${dy}px)`;
+  }
+  joy.addEventListener('pointerdown', (e) => { e.stopPropagation(); joyId=e.pointerId; targetPreset=null; hintEl.classList.add('hide'); joy.setPointerCapture(e.pointerId); updateJoy(e.clientX,e.clientY); });
+  joy.addEventListener('pointermove', (e) => { if (e.pointerId===joyId) updateJoy(e.clientX,e.clientY); });
+  const endJoy = (e) => { if (e.pointerId===joyId) { joyId=null; jx=0; jy=0; knob.style.transform='translate(0,0)'; } };
+  joy.addEventListener('pointerup', endJoy); joy.addEventListener('pointercancel', endJoy);
+
+  const keys = {};
+  window.addEventListener('keydown', (e) => keys[e.code]=true);
+  window.addEventListener('keyup', (e) => keys[e.code]=false);
+
+  function mulMat4(a,b) {
+    const o = new Float32Array(16);
+    for (let i=0;i<4;i++) for (let j=0;j<4;j++) o[j*4+i]=a[i]*b[j*4]+a[4+i]*b[j*4+1]+a[8+i]*b[j*4+2]+a[12+i]*b[j*4+3];
+    return o;
+  }
+  function perspective(fov,asp,near,far) {
+    const f=1/Math.tan(fov/2), nf=1/(near-far);
+    return new Float32Array([f/asp,0,0,0, 0,f,0,0, 0,0,(far+near)*nf,-1, 0,0,2*far*near*nf,0]);
+  }
+  function lookAt(eye,tgt,up) {
+    const f=vnorm([tgt[0]-eye[0],tgt[1]-eye[1],tgt[2]-eye[2]]);
+    const s=vnorm(cross(f,up)), u=cross(s,f);
+    return new Float32Array([
+      s[0],u[0],-f[0],0, s[1],u[1],-f[1],0, s[2],u[2],-f[2],0,
+      -(s[0]*eye[0]+s[1]*eye[1]+s[2]*eye[2]),
+      -(u[0]*eye[0]+u[1]*eye[1]+u[2]*eye[2]),
+      (f[0]*eye[0]+f[1]*eye[1]+f[2]*eye[2]), 1
+    ]);
+  }
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio||1, 2);
+    const w = Math.floor(window.innerWidth*dpr), h = Math.floor(window.innerHeight*dpr);
+    if (canvas.width!==w || canvas.height!==h) { canvas.width=w; canvas.height=h; gl.viewport(0,0,w,h); }
+  }
+  window.addEventListener('resize', resize); resize();
+
+  const posText = document.getElementById('pos-text');
+  let lastT = performance.now();
+
+  function frame(now) {
+    const dt = Math.min((now-lastT)/1000, 0.05); lastT = now;
+    if (targetPreset) {
+      const k = 1 - Math.exp(-5.8 * dt);
+      cam.x += (targetPreset.x-cam.x)*k; cam.y += (targetPreset.y-cam.y)*k; cam.z += (targetPreset.z-cam.z)*k;
+      cam.yaw += (targetPreset.yaw-cam.yaw)*k; cam.pitch += (targetPreset.pitch-cam.pitch)*k;
+      if (Math.hypot(targetPreset.x-cam.x, targetPreset.y-cam.y, targetPreset.z-cam.z) < 0.04) targetPreset=null;
+    } else {
+      let mx=jx, my=jy;
+      if (keys['KeyW']||keys['ArrowUp']) my+=1;
+      if (keys['KeyS']||keys['ArrowDown']) my-=1;
+      if (keys['KeyD']||keys['ArrowRight']) mx+=1;
+      if (keys['KeyA']||keys['ArrowLeft']) mx-=1;
+      let mz = vert.dir;
+      if (keys['KeyQ']) mz+=1;
+      if (keys['KeyE']) mz-=1;
+      const fx = Math.cos(cam.yaw), fy = Math.sin(cam.yaw);
+      const rx = Math.sin(cam.yaw), ry = -Math.cos(cam.yaw);
+      const spd = 6.2;
+      cam.x += (fx*my + rx*mx)*spd*dt;
+      cam.y += (fy*my + ry*mx)*spd*dt;
+      cam.z = Math.max(0.55, Math.min(24.0, cam.z + mz*4.2*dt));
+      cam.x = Math.max(-4, Math.min(30, cam.x));
+      cam.y = Math.max(-18, Math.min(18, cam.y));
+    }
+
+    posText.textContent = `평면도(1/50) · 높이 ${cam.z.toFixed(1)}m`;
+
+    const fwd = [Math.cos(cam.pitch)*Math.cos(cam.yaw), Math.cos(cam.pitch)*Math.sin(cam.yaw), Math.sin(cam.pitch)];
+    const eye = [cam.x, cam.y, cam.z];
+    const tgt = [eye[0]+fwd[0], eye[1]+fwd[1], eye[2]+fwd[2]];
+    const proj = perspective(Math.PI/3.1, canvas.width/canvas.height, 0.15, 160);
+    const view = lookAt(eye, tgt, [0,0,1]);
+    const vp = mulMat4(proj, view);
+
+    gl.clearColor(0.11, 0.15, 0.22, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST);
+    gl.useProgram(prog);
+    gl.uniformMatrix4fv(uVP, false, vp);
+    gl.uniform3f(uCamPos, eye[0], eye[1], eye[2]);
+    gl.uniform1i(uTex, 0);
+
+    for (const gb of gpuBatches) {
+      if (!gb.count) continue;
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, gb.tex);
+      gl.uniform1f(uShininess, gb.shininess);
+      gl.uniform1f(uSpecStr, gb.specStr);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gb.pos); gl.enableVertexAttribArray(aPos); gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gb.norm); gl.enableVertexAttribArray(aNorm); gl.vertexAttribPointer(aNorm, 3, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gb.col); gl.enableVertexAttribArray(aCol); gl.vertexAttribPointer(aCol, 3, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gb.uv); gl.enableVertexAttribArray(aUV); gl.vertexAttribPointer(aUV, 2, gl.FLOAT, false, 0, 0);
+      gl.drawArrays(gl.TRIANGLES, 0, gb.count);
+    }
+
+    if (showLabels) {
+      const vw = window.innerWidth, vh = window.innerHeight;
+      for (const ln of labelNodes) {
+        const [x,y,z] = ln.pos;
+        const cx = vp[0]*x + vp[4]*y + vp[8]*z + vp[12];
+        const cy = vp[1]*x + vp[5]*y + vp[9]*z + vp[13];
+        const cw = vp[3]*x + vp[7]*y + vp[11]*z + vp[15];
+        if (cw <= 0.1 || cw > 48) { ln.el.style.display = 'none'; continue; }
+        const sx = (cx/cw*0.5 + 0.5) * vw;
+        const sy = (-cy/cw*0.5 + 0.5) * vh;
+        if (sx < -60 || sx > vw+60 || sy < -40 || sy > vh+40) { ln.el.style.display = 'none'; continue; }
+        ln.el.style.display = 'block';
+        ln.el.style.left = sx + 'px';
+        ln.el.style.top = sy + 'px';
+      }
+    }
+
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
