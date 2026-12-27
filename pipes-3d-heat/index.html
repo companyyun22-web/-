@@ -737,7 +737,7 @@
   const ZH = Z_1F;               // 1층 난방배관 매설 바닥 높이
   const ZF = Z_1F + FH;          // 1층 천장 높이
   const heatRisers = [0.0, 3.0, 6.0, 9.0, 12.6, 15.6, 18.4, 20.8, 23.6, 26.8, 30.0, 33.2];
-  const Z_PLAN = 0.95;           // 평면도 주관 위치 (가로동 외벽 안쪽)
+  const Z_PLAN = ZH + 0.95;      // 1층 바닥 위 0.95m (평면도 주관 위치)
   const X_EAST = 37.2;           // 세로동 = 동쪽 인입 구간
   const X_TURN = 28.0, X_SOUTH = 15.0;
 
@@ -759,27 +759,14 @@
     [X_TURN, 23.6, 12.6].forEach(fx => addFlange([fx, L.y, Z_PLAN], [1,0,0], L.dn));
   });
 
-  // --- 입상 분기 (각 입상관 위치에서 6관씩 = 2번관 계통 + 세대 급수/환수) ---
-  heatRisers.forEach((rx, idx) => {
-    const isEnd = (idx === 0 || idx === heatRisers.length-1);
-    const mains = isEnd ? [20,50,50,40,40,40,100] : [20,50,50,40,40,40];
-    mains.forEach((dn, i) => {
-      const oy = (i - (mains.length-1)/2) * 0.115;
-      const y = Z_PLAN + oy;
-      // 주관에서 분기점까지 단관
-      addCyl(B.pipe, [rx, y, Z_PLAN], [rx, y, Z_PLAN + 0.42], radM(dn), C.mid1, 8);
-      // 바닥(1층)에서 천장(2층 바닥)까지 관통 입상
-      addCyl(B.pipe, [rx, y, ZH], [rx, y, ZF], radM(dn), C.mid1, 10);
-      addFlange([rx, y, ZH+0.06], [0,0,1], dn);
-      addFlange([rx, y, ZF-0.06], [0,0,1], dn);
-      // 세대 분기 밸브 (1층 천장 아래)
-      addValve([rx, y, ZF-0.55], [0,0,1], dn);
-    });
-    // 20 D.V (배수변)
-    addCyl(B.pipe, [rx, Z_PLAN, ZH+0.05], [rx+0.34, Z_PLAN, ZH+0.05], radM(20), C.bot, 8);
-    addValve([rx+0.24, Z_PLAN, ZH+0.10], [1,0,0], 20);
-    // 입상관 고정 앙카
-    addBox(B.pipe, rx, Z_PLAN, ZF-0.28, 0.12, 0.22, 0.08, C.support, 1);
+  // --- 입상 분기 지점 (기존 입상관과 겹치지 않게 짧은 스텁만 표시) ---
+  heatRisers.forEach((rx) => {
+    const k = hLines[1];
+    addCyl(B.pipe, [rx, k.y, Z_PLAN], [rx, k.y, Z_PLAN+0.42], radM(80), C.mid1, 8);
+    addFlange([rx, k.y, Z_PLAN+0.42], [0,0,1], 80);
+    // 20Ø 배수변
+    addCyl(B.pipe, [rx, Z_PLAN, Z_PLAN-0.035], [rx+0.34, Z_PLAN, Z_PLAN-0.035], radM(20), C.bot, 8);
+    addValve([rx+0.24, Z_PLAN, Z_PLAN-0.005], [1,0,0], 20);
   });
 
   // --- 벨로우즈형 복식 신축접수 2곳 (가로동 중앙 · 세로동 인입 직근) ---
@@ -812,19 +799,6 @@
     // 배수변
     addCyl(B.pipe, [X_EAST-1.2, y, Z_PLAN-0.30], [X_EAST-1.2, y-0.30, Z_PLAN-0.30], radM(20), C.bot, 8);
     addValve([X_EAST-1.2, y-0.18, Z_PLAN-0.30], [0,1,0], 20);
-  });
-
-  // --- 세로동 하단으로 내려가는 분기 (아래쪽 세대 라인) ---
-  for (let i=0; i<3; i++) {
-    const sx = X_TURN + 4.4 + i*3.2;
-    addCyl(B.pipe, [sx, 1.30, Z_PLAN-0.30], [sx, 1.30, ZH+0.05], radM(80), C.top, 10);
-    addValve([sx, 1.30, ZH+0.55], [0,0,1], 80);
-    addFlange([sx, 1.30, ZH+0.10], [0,0,1], 80);
-  }
-
-  // --- 1층 구획 벽체(도면의 실 경계 맛만) ---
-  [[21.0,-2.2],[24.4,-2.2],[27.8,-2.2]].forEach(([wx, wy]) => {
-    addBox(B.wall, wx, wy, ZH+0.78, 2.7, 0.14, 1.56, C.wall, 0.4);
   });
 
   // Upload GPU buffers for each batch
@@ -861,7 +835,7 @@
       desc:'옥탑 2층 우측 고가수조(T-7). 오른쪽 D(65Ø) 입상관과 연결됩니다.' },
     // ---- 1층 난방배관 평면도 (1/200) ----
     { pos:[17.0, 1.30, Z_PLAN+0.62], text:'1층 난방배관 주관\n125/80/80/125', hi:true, sub:false,
-      desc:'1층 난방배관 평면도(축척 1/200)의 가로동 주관입니다. 위에서부터 125(고층부)·80(저층부)·80(저층부)·125(고층부) 4줄로, 각 입상 분기점에서 6관으로 갈라집니다.' },
+      desc:'1층 난방배관 평면도(축척 1/200)의 가로동 주관입니다. 위에서부터 125(고층부)·80(저층부)·80(저층부)·125(고층부) 4줄로, 입상 분기 지점에서 위층으로 갈라집니다.' },
     { pos:[11.45, 1.62, Z_PLAN], text:'신축접수(복식)\n가로동 중앙', hi:true, sub:false,
       desc:'가로동 중앙의 벨로우즈형 복식 신축접수입니다. 4줄 주관 모두에 걸려 있습니다.' },
     { pos:[X_TURN+0.55, 1.90, Z_PLAN+0.30], text:'신축접수(복식)\n세로동 입구', hi:true, sub:false,
@@ -870,8 +844,8 @@
       desc:'외부 배치도 배관과 연결되는 1층 인입부입니다. 125/80/80/125 주밸브와 압력계·온도계×4, 20Ø 배수변×4가 있습니다.' },
     { pos:[X_SOUTH+0.7, 0.50, Z_PLAN+0.55], text:'파이프 앙카\n가로동 좌측 끝', hi:false, sub:false,
       desc:'가로동 좌측 말단의 파이프 앙카입니다.' },
-    { pos:[18.0, 1.30, ZF+1.55], text:'1층 입상 분기\n6관 (20/50/50/40/40/40)', hi:false, sub:false,
-      desc:'1층 천장까지 관통하는 입상 분기로, 입상관별로 6관(20Ø 포함 시 7관)으로 올라갑니다. 천장 아래에 세대 분기 밸브가 있습니다.' },
+    { pos:[18.0, 1.30, Z_PLAN+0.95], text:'1층 입상 분기 지점', hi:false, sub:false,
+      desc:'1층 주관에서 위층 입상관으로 갈라지는 분기 지점입니다. 기존 입상관과 겹치지 않게 분기 스텁과 20Ø 배수변만 짧게 표시했습니다.' },
   ];
   const labelsEl = document.getElementById('labels');
   const labelNodes = labelData.map(d => {
@@ -895,8 +869,8 @@
     bellowsR: { x: 30.8, y: -2.8, z: 1.55, yaw: 2.15, pitch: -0.10 },
     mid65:    { x: 22.8, y: -3.0, z: 1.60, yaw: 2.12, pitch: -0.10 },
     leftEnd:  { x: 4.0,  y: -2.8, z: 1.55, yaw: 2.25, pitch: -0.10 },
-    heat1f:   { x: 8.0,  y: -3.2, z: Z_1F+1.75, yaw: 1.22, pitch: -0.06 },
-    heatEast: { x: 30.0, y: -4.6, z: Z_1F+1.75, yaw: 0.85, pitch: -0.05 },
+    heat1f:   { x: 7.0,  y: -2.6, z: Z_1F+2.35, yaw: 0.95, pitch: -0.14 },
+    heatEast: { x: 31.0, y: -3.0, z: Z_1F+2.35, yaw: 0.80, pitch: -0.13 },
     f1:       { x: 10.0, y: -3.6, z: floorZ(1)+1.6, yaw: 0.35, pitch: -0.05 },
     f5:       { x: 10.0, y: -3.6, z: floorZ(5)+1.6, yaw: 0.35, pitch: -0.05 },
     f89:      { x: 19.6, y: -4.2, z: floorZ(8)+2.4, yaw: 1.57, pitch: -0.02 },
