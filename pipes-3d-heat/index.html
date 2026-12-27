@@ -173,6 +173,7 @@
     <div class="pos" id="pos-text">위치: 지하 · 4동 인입부 · 38m</div>
   </div>
   <div class="top-btns">
+    <button class="btn on" id="btn-water">급수·급탕</button>
     <button class="btn on" id="btn-lbl">라벨</button>
     <button class="btn" id="btn-lg">범례</button>
   </div>
@@ -407,6 +408,7 @@
     wall:  mkBatch(texWall,  12, 0.04),
     tank:  mkBatch(texTank,  42, 0.42),
     pipe:  mkBatch(texMetal, 48, 0.48),
+    water: mkBatch(texMetal, 48, 0.48),
     emiss: mkBatch(texMetal, 8,  0.05),
   };
 
@@ -580,6 +582,7 @@
   });
 
   // ---- Basement Piping (4 headers, 12 risers A-B-B-B-B-C-D-D-C-B-B-B) ----
+  const _pipeMain = B.pipe; B.pipe = B.water;  // 지하 급수·급탕 주관은 따로 묶어 숨기기 가능
   const YL = { top: 0.00, mid1: 0.45, mid2: 0.90, bot: 1.35 };
   const Z_MAIN = 3.05, Z_LOW = 2.65;   // 급수·급탕 주관도 천장(1층 바닥 아래)에 매달린 높이
   const segs = {
@@ -634,6 +637,8 @@
       addCyl(B.pipe, [sx,hy,Z_MAIN+0.10], [sx,hy,Z_1F-0.05], 0.022, C.support, 6);
     });
   });
+
+  B.pipe = _pipeMain;
 
   // ---- 12 Risers rising Basement -> 15F -> Rooftop 1F (+ 8~9F Bellows!) ----
   const risers = [
@@ -814,15 +819,15 @@
 
   // ---- Landmarks & 3D Labels ----
   const labelData = [
-    { pos:[0.0, 0.5, Z_MAIN+0.45], text:'[A] 50/40/40\n배수변×3', hi:false, sub:false,
+    { pos:[0.0, 0.5, Z_MAIN+0.45], text:'[A] 50/40/40\n배수변×3', hi:false, sub:false, water:true,
       desc:'좌측 끝 A라인(3관, 1~10층 50/40/40 → 11~15층 50/32/32). 말단 20Ø 배수변×3.' },
-    { pos:[11.2, 0.45, Z_MAIN+0.45], text:'신축접수(복식)\n65/65/50', hi:true, sub:false,
+    { pos:[11.2, 0.45, Z_MAIN+0.45], text:'신축접수(복식)\n65/65/50', hi:true, sub:false, water:true,
       desc:'지하 좌중앙 벨로우즈형 복식 신축접수(65/65/50).' },
-    { pos:[19.6, 0.9, Z_MAIN+0.45], text:'[D] 65Ø ×2\n옥탑 물탱크 직결', hi:false, sub:false,
+    { pos:[19.6, 0.9, Z_MAIN+0.45], text:'[D] 65Ø ×2\n옥탑 물탱크 직결', hi:false, sub:false, water:true,
       desc:'지하 빨간 3번관(100Ø)에서 세대 분기 없이 옥탑 2층 고가수조(T-8·T-12·T-7)까지 직통 연결됩니다.' },
-    { pos:[28.4, 0.65, Z_MAIN+0.45], text:'신축접수(복식)\n80/125/100/50', hi:true, sub:false,
+    { pos:[28.4, 0.65, Z_MAIN+0.45], text:'신축접수(복식)\n80/125/100/50', hi:true, sub:false, water:true,
       desc:'지하 우측 본관 벨로우즈형 복식 신축접수(80/125/100/50).' },
-    { pos:[37.2, 0.65, Z_MAIN+0.45], text:'4동 인입부\n압력계·온도계×2 · 배수변×4', hi:true, sub:false,
+    { pos:[37.2, 0.65, Z_MAIN+0.45], text:'4동 인입부\n압력계·온도계×2 · 배수변×4', hi:true, sub:false, water:true,
       desc:'외부에서 80/100/100/50으로 들어와 주밸브×4, 압력계×2, 온도계×2, 20Ø 배수변×4를 거칩니다.' },
     { pos:[19.6, 0.45, Z_EXP_0+1.4], text:'8~9층 수직\n신축접수(벨로우즈형 복식)', hi:true, sub:false,
       desc:'도면 8층~9층 사이에 전체 수직 입상관마다 벨로우즈형 복식 신축접수가 설치되어 있습니다.' },
@@ -902,6 +907,10 @@
   bindHold(document.getElementById('btn-up'), 1);
   bindHold(document.getElementById('btn-down'), -1);
 
+  let showWater = true;
+  document.getElementById('btn-water').addEventListener('click', (e) => {
+    showWater = !showWater; e.currentTarget.classList.toggle('on', showWater);
+  });
   let showLabels = true;
   document.getElementById('btn-lbl').addEventListener('click', (e) => {
     showLabels = !showLabels; e.currentTarget.classList.toggle('on', showLabels);
@@ -1023,6 +1032,7 @@
 
     Object.values(B).forEach(b => {
       if (!b.count) return;
+      if (b === B.water && !showWater) return;
       gl.bindTexture(gl.TEXTURE_2D, b.tex);
       gl.uniform1f(uShininess, b.shininess);
       gl.uniform1f(uSpecStr, b.specStr);
@@ -1036,6 +1046,7 @@
     if (showLabels) {
       const W=window.innerWidth, H=window.innerHeight;
       for (const l of labelNodes) {
+        if (!showWater && l.water) { l.el.style.display='none'; continue; }
         const [px,py,pz]=l.pos;
         const dist=Math.hypot(px-eye[0],py-eye[1],pz-eye[2]);
         const cx=vp[0]*px+vp[4]*py+vp[8]*pz+vp[12];
